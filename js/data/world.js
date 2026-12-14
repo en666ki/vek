@@ -1,6 +1,6 @@
 // World model: who controls each region when, how fast time runs, crises, figures.
 // Time is a decimal year: 1917.0 = 1 January 1917, month m starts at year + (m-1)/12.
-// Dates of power changes are simplified (HISTORY.md §5); refine before writing civil-war content.
+// Dates of power changes: HISTORY.md §5 and §7 (round 2). Unconfirmed dates are marked ❓.
 
 export const BIRTH_YEAR = 1898;
 export const START_T = 1906.5;   // July 1906, hero is 8
@@ -17,6 +17,8 @@ export const POWERS = {
   UNR: { name: 'Украинская Народная Республика', talk: 'Рада, Директория' },
   HETMAN: { name: 'Украинская держава', talk: 'гетман Скоропадский и немцы' },
   WHITE: { name: 'Вооружённые силы Юга России', talk: 'добровольцы, Деникин' },
+  SIB: { name: 'Временное Сибирское правительство', talk: 'сибирское правительство, чехословаки' },
+  KOLCHAK: { name: 'Российское государство (Колчак)', talk: 'Верховный правитель, адмирал Колчак' },
   PL: { name: 'Польская Республика', talk: 'Польша' },
   LV: { name: 'Латвийская Республика', talk: 'латвийское правительство' },
   DE_OCC: { name: 'германская оккупация', talk: 'немцы' },
@@ -32,12 +34,15 @@ export const CONTROL = {
   ryazan: [[1906, 'RE'], [1917.17, 'RR'], [1917.83, 'RSFSR'], [1922.96, 'USSR'], [1991.95, 'RF']],
   spb: [[1906, 'RE'], [1917.17, 'RR'], [1917.83, 'RSFSR'], [1922.96, 'USSR'], [1991.95, 'RF']],
   moscow: [[1906, 'RE'], [1917.17, 'RR'], [1917.83, 'RSFSR'], [1922.96, 'USSR'], [1991.95, 'RF']],
-  kiev: [[1906, 'RE'], [1917.17, 'RR'], [1918.0, 'UNR'], [1918.32, 'HETMAN'], [1918.95, 'UNR'],
+  // Kiev: the Reds (Muravyov) 8.II–1.III.1918 NS, then the UNR returns with the Germans
+  kiev: [[1906, 'RE'], [1917.17, 'RR'], [1918.0, 'UNR'], [1918.105, 'UkrSSR'], [1918.16, 'UNR'], [1918.32, 'HETMAN'], [1918.95, 'UNR'],
     [1919.1, 'UkrSSR'], [1919.67, 'WHITE'], [1919.96, 'UkrSSR'], [1920.35, 'PL'], [1920.45, 'UkrSSR'],
     [1922.96, 'USSR'], [1941.71, 'DE_OCC'], [1943.87, 'USSR'], [1991.65, 'UA']],
-  poltava: [[1906, 'RE'], [1917.17, 'RR'], [1918.0, 'UNR'], [1918.32, 'HETMAN'], [1918.95, 'UNR'],
+  // Poltava: the Reds from 19–20.I.1918; the UNR and the Germans back in spring (❓ date)
+  poltava: [[1906, 'RE'], [1917.17, 'RR'], [1918.0, 'UNR'], [1918.05, 'UkrSSR'], [1918.25, 'UNR'], [1918.32, 'HETMAN'], [1918.95, 'UNR'],
     [1919.1, 'UkrSSR'], [1919.55, 'WHITE'], [1919.96, 'UkrSSR'], [1922.96, 'USSR'],
     [1941.72, 'DE_OCC'], [1943.72, 'USSR'], [1991.65, 'UA']],
+  // ❓ Lutsk under the Red Army in summer 1920 — dates not confirmed, not modelled yet
   lutsk: [[1906, 'RE'], [1915.67, 'AH_OCC'], [1916.45, 'RE'], [1917.17, 'RR'], [1918.15, 'UNR'],
     [1919.37, 'PL'], [1939.71, 'USSR'], [1941.48, 'DE_OCC'], [1944.12, 'USSR'], [1991.65, 'UA']],
   riga: [[1906, 'RE'], [1917.17, 'RR'], [1917.67, 'DE_OCC'], [1919.0, 'LSSR'], [1919.39, 'LV'],
@@ -47,9 +52,11 @@ export const CONTROL = {
   warsaw: [[1906, 'RE'], [1915.6, 'DE_OCC'], [1918.86, 'PL'], [1939.75, 'DE_OCC'], [1945.05, 'PL']],
   lodz: [[1906, 'RE'], [1914.93, 'DE_OCC'], [1918.86, 'PL'], [1939.7, 'DE_OCC'], [1945.05, 'PL']],
   volga: [[1906, 'RE'], [1917.17, 'RR'], [1917.9, 'RSFSR'], [1922.96, 'USSR'], [1991.95, 'RF']],
-  siberia: [[1906, 'RE'], [1917.17, 'RR'], [1918.0, 'RSFSR'], [1918.45, 'WHITE'], [1920.0, 'RSFSR'],
+  // Siberia: the Czechoslovak revolt (June 1918), the Omsk coup of 18.XI.1918, the Reds by January 1920
+  siberia: [[1906, 'RE'], [1917.17, 'RR'], [1918.0, 'RSFSR'], [1918.45, 'SIB'], [1918.88, 'KOLCHAK'], [1920.0, 'RSFSR'],
     [1922.96, 'USSR'], [1991.95, 'RF']],
   front: [[1914.55, 'ARMY'], [1918.2, 'ARMY']],
+  civilfront: [[1918.3, 'ARMY']],
   abroad: [[1906, 'ABROAD']],
 };
 
@@ -69,7 +76,9 @@ export const PLACES = {
   'moscow.city': { region: 'moscow', name: 'Москва' },
   'siberia.village': { region: 'siberia', name: 'переселенческий посёлок в Сибири' },
   'front.ww1': { region: 'front', name: 'фронт', from: 1914.55, to: 1918.2 },
+  'front.civil': { region: 'civilfront', name: 'армия', from: 1918.3, to: 1921.5 },
   'abroad.usa': { region: 'abroad', name: 'Америка' },
+  'abroad.europe': { region: 'abroad', name: 'эмиграция', from: 1918.0 },
 };
 
 export function controlAt(region, t) {
@@ -78,6 +87,26 @@ export function controlAt(region, t) {
   let p = null;
   for (const [from, power] of tl) if (t >= from) p = power;
   return p;
+}
+
+// Which side a power is on, for letters across the lines (1914–1921): within one side mail
+// goes, across a front line it does not. Abroad and the armies' own field post are never cut.
+const CAMP = { RE: 'ru', RR: 'ru', ARMY: 'any', RSFSR: 'ru', UkrSSR: 'ru', LSSR: 'ru', USSR: 'ru',
+  UNR: 'ua', HETMAN: 'ua', WHITE: 'white', SIB: 'white', KOLCHAK: 'white',
+  DE_OCC: 'central', AH_OCC: 'central', PL: 'pl', LV: 'lv', ABROAD: 'any', RF: 'ru', UA: 'ua' };
+export const LINES = { from: 1914.6, to: 1921.5 };
+
+export function cutOff(regionA, regionB, t) {
+  if (t < LINES.from || t >= LINES.to) return false;
+  const a = CAMP[controlAt(regionA, t)], b = CAMP[controlAt(regionB, t)];
+  return a !== 'any' && b !== 'any' && a !== b;
+}
+
+// The first moment from t on when a letter can pass between the two regions.
+export function mailOpensAt(regionA, regionB, t) {
+  let u = t;
+  while (cutOff(regionA, regionB, u) && u < LINES.to) u += 1 / 24;
+  return u;
 }
 
 export function placeExistsAt(placeId, t) {

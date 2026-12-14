@@ -89,7 +89,7 @@ function introScreen() {
 
 // ---------------------------------------------------------------- the flowing life
 function feedItem(x) {
-  const cls = { moment: 'fm', news: 'fn', death: 'fd' }[x.kind] || 'fm';
+  const cls = { moment: 'fm', news: 'fn', death: 'fd', power: 'fp' }[x.kind] || 'fm';
   const src = x.kind !== 'moment' && x.src ? ` · ${esc(x.src)}` : '';
   return `<li class="${cls}"><span class="when">${fmtDate(x.t)}${src}</span>${esc(x.text)}${DEBUG && x.ev ? ` <span class="dbg">${x.ev}</span>` : ''}</li>`;
 }

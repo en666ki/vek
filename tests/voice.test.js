@@ -89,3 +89,15 @@ test('voice: a Polish priest is a «ксёндз», a German one is not; Līgo i
   assert.deepEqual(voiceErrors(hero({ place: 'warsaw.city', ethnicity: 'polish' }), 'Ксёндз не знает'), []);
   assert.equal(voiceErrors(hero({ place: 'spb.city', confession: 'lutheran', ethnicity: 'german' }), 'Лиго, Иванов день').length, 1);
 });
+
+test('voice: civil-war words fit their power and years (CONTENT.md §6.5)', () => {
+  assert.equal(voiceErrors(hero({ place: 'ryazan.village' }, 1917.5), 'Продразвёрстка').length, 1);
+  assert.deepEqual(voiceErrors(hero({ place: 'ryazan.village' }, 1919.5), 'Продразвёрстка'), []);
+  assert.deepEqual(voiceErrors(hero({ place: 'ryazan.village' }, 1918.7), 'В волости ревком'), []);
+  assert.equal(voiceErrors(hero({ place: 'kiev.shtetl' }, 1918.5), 'В волости ревком').length, 1); // hetman
+  const settler = hero({ place: 'ryazan.village' }, 1918.6);
+  settler.place = 'siberia.village'; // Siberia is where people moved, not where they were born
+  assert.equal(voiceErrors(settler, 'адмирал Колчак').length, 1);
+  settler.t = 1919.2;
+  assert.deepEqual(voiceErrors(settler, 'адмирал Колчак'), []);
+});

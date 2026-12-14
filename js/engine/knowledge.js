@@ -10,7 +10,7 @@
 // S.knownDeaths (person ids whose death the hero has learned of).
 
 import { NEWS } from '../data/news.js';
-import { PLACES } from '../data/world.js';
+import { PLACES, POWERS, controlAt, mailOpensAt } from '../data/world.js';
 import { ageAt, region, fullName } from './state.js';
 import { next } from './rng.js';
 import { placeMatches } from './events.js';
@@ -23,7 +23,8 @@ const kind = S => S.place.split('.')[1];
 // The newspaper a literate hero would read here.
 export function paperName(S) {
   const o = S.origin;
-  if (S.t >= 1917.85 && !['warsaw', 'lodz', 'riga', 'livonia', 'lutsk'].includes(region(S))) return '«Правда»';
+  // under Soviet power the papers are Soviet; under the Whites, the Rada or Poland — their own
+  if (POWERS[controlAt(region(S), S.t)]?.soviet) return '«Правда»';
   if (o.confession === 'judaism' && S.t < 1917.85) return '«Дер фрайнд»';
   if (o.ethnicity === 'polish') return '«Курьер Варшавский»';
   if (o.ethnicity === 'latvian') return S.t >= 1911.6 ? '«Яунакас зиняс»' : '«Дзимтенес вестнесис»';
@@ -80,8 +81,11 @@ export function queueDeath(S, p) {
   const rel = { father: 'Отец', mother: 'Мать', sibling: f ? 'Сестра' : 'Брат', spouse: f ? 'Жена' : 'Муж',
     child: f ? 'Дочь' : 'Сын', beloved: '', friend: f ? 'Подруга' : 'Товарищ' }[p.rel] || '';
   const delay = sameRegion ? 0 : literate(S) ? 0.15 + next(S.rng) * 0.5 : 0.5 + next(S.rng) * 2;
-  const src = sameRegion ? null : literate(S) ? 'Письмо' : 'Земляки передали';
-  deliver(S, { due: p.died + delay, person: p.id, src, text: `${rel} ${p.first} ${verb}.`.trim(), name: fullName(p) });
+  // across a front line no letter passes: the news waits until the mail opens (DESIGN §5.3)
+  const opens = sameRegion ? p.died : mailOpensAt(PLACES[p.place].region, region(S), p.died);
+  const late = opens - p.died > 0.5;
+  const src = sameRegion ? null : late ? 'Письмо, через годы' : literate(S) ? 'Письмо' : 'Земляки передали';
+  deliver(S, { due: opens + delay, person: p.id, src, text: `${rel} ${p.first} ${verb}.`.trim(), name: fullName(p) });
 }
 
 // Move what has arrived into what the hero knows. Returns the newly arrived items.

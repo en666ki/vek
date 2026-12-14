@@ -150,6 +150,19 @@ export function moveTo(S, place) {
   S.place = place;
 }
 
+// ---- Armies the hero may serve in ------------------------------------------------
+// `white` marks those a Soviet questionnaire asks about; `ends` — when the army ceased to
+// exist and any open service in it closes on its own.
+export const ARMIES = {
+  RIA: { name: 'Русская императорская армия', ends: 1918.2 },
+  RKKA: { name: 'Рабоче-крестьянская Красная армия' },
+  WHITE_S: { name: 'Вооружённые силы Юга России', white: true, ends: 1920.9 },
+  WHITE_E: { name: 'Сибирская армия, войска Колчака', white: true, ends: 1920.1 },
+  UNR: { name: 'армия УНР', ends: 1920.9 },
+  PL: { name: 'Войско Польское' },
+  LV: { name: 'Латвийская армия' },
+};
+
 // ---- Anketa: what the state knows vs the truth -----------------------------------
 
 // Truth for each anketa field, derived from the real biography.
@@ -158,7 +171,7 @@ export const TRUTH = {
     peasant: 'peasant', cossack: 'peasant', meshchane: 'meshchane', merchant: 'merchant',
     clergy: 'clergy', noble: 'noble', honorary: 'merchant',
   })[S.origin.estate],
-  whiteService: S => S.service.some(s => s.army === 'white'),
+  whiteService: S => S.service.some(s => ARMIES[s.army]?.white),
   relativesAbroad: S => Object.values(S.people).some(p => p.alive && PLACES[p.place]?.region === 'abroad'),
 };
 

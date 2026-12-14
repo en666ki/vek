@@ -13,13 +13,14 @@
 
 import { EVENTS, eligible, bindRoles } from './events.js';
 import { checkState, checkWrites, snapshot, prevOf } from './invariants.js';
-import { InvariantError, ageAt, region, die, npcDie } from './state.js';
+import { InvariantError, ageAt, region, die, npcDie, ARMIES } from './state.js';
 import { chance, next, weighted } from './rng.js';
 import { queueNews, queueDeath, flushInbox } from './knowledge.js';
 import { checkVoice } from './voice.js';
 import {
-  eraAt, CRISES, END_T, PLACES, baseMortality, controlAt, POWERS, placeExistsAt,
+  eraAt, CRISES, END_T, PLACES, baseMortality, controlAt, POWERS, placeExistsAt, CONTROL,
 } from '../data/world.js';
+import { POWER_CHANGE, powerChangeText } from '../data/power-change.js';
 
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август',
   'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
@@ -153,16 +154,52 @@ function runMoments(S, t0, dt) {
       && (e.month == null || seasonT(S, e, t0) != null));
     if (!cands.length) return;
     const ev = weighted(S.rng, cands.map(e => [e, typeof e.weight === 'function' ? e.weight(S) : e.weight]));
-    const at = ev.month == null ? t0 + (i + 1) / (want + 1) * dt : seasonT(S, ev, t0);
-    const B = bindRoles(S, ev);
-    const before = snapshot(S);
-    const out = ev.fx ? ev.fx(S, B) : undefined;
-    const text = typeof ev.text === 'function' ? ev.text(S, B, out) : ev.text;
-    checkWrites(ev.id, before, snapshot(S), ev.writes);
-    checkVoice(S, text, ev.id, B);
-    S.done[ev.id] = true;
-    S.momentLast[ev.id] = S.t;
-    S.feed.push({ t: at, kind: 'moment', ev: ev.id, text, place: S.place });
+    playMoment(S, ev, ev.month == null ? t0 + (i + 1) / (want + 1) * dt : seasonT(S, ev, t0));
+  }
+}
+
+function playMoment(S, ev, at, kind = 'moment') {
+  const B = bindRoles(S, ev);
+  const before = snapshot(S);
+  const out = ev.fx ? ev.fx(S, B) : undefined;
+  const text = typeof ev.text === 'function' ? ev.text(S, B, out) : ev.text;
+  checkWrites(ev.id, before, snapshot(S), ev.writes);
+  checkVoice(S, text, ev.id, B);
+  S.done[ev.id] = true;
+  S.momentLast[ev.id] = S.t;
+  S.feed.push({ t: at, kind, ev: ev.id, text, place: S.place });
+}
+
+// The power changed where the hero lives (CONTROL turned over inside (t0, t1]): one feed
+// item per change, worded from js/data/power-change.js. Not at the front, not abroad.
+function powerChanges(S, t0, t1) {
+  const reg = region(S);
+  if (['front', 'civilfront', 'abroad'].includes(reg)) return;
+  for (const [from, to] of CONTROL[reg]) {
+    if (from <= t0 || from > t1) continue;
+    const was = controlAt(reg, from - 1e-6);
+    const e = POWER_CHANGE[`${was}>${to}`];
+    if (e?.moment) {
+      if (EVENTS[e.moment] && !S.done[e.moment]) playMoment(S, EVENTS[e.moment], from, 'power');
+      continue;
+    }
+    const village = /\.(village|colony)$/.test(S.place);
+    // how many times the same change already happened here: the second one is told differently
+    const tl = CONTROL[reg];
+    const n = tl.filter(([f, p], i) => f < from && i > 0 && p === to && tl[i - 1][1] === was).length;
+    const text = powerChangeText(was, to, village, POWERS[to].talk, n);
+    // checked on the day of the change: two changes may fall into one step (Kiev, 1918)
+    const now = S.t; S.t = from;
+    try { checkVoice(S, text, `власть ${was}>${to}`); } finally { S.t = now; }
+    S.feed.push({ t: from, kind: 'power', text, place: S.place });
+  }
+}
+
+// An army that ceased to exist closes the service in it (the old army in spring 1918).
+function closeArmies(S, t1) {
+  for (const s of S.service) {
+    const end = ARMIES[s.army]?.ends;
+    if (s.to == null && end != null && end <= t1) s.to = Math.max(s.from, end);
   }
 }
 
@@ -214,6 +251,8 @@ export function advance(S) {
     if (chance(S.rng, 1 - Math.pow(1 - c.pYear, overlap))) S.pending.push({ cause: c.cause, crisis: c.id });
   }
 
+  closeArmies(S, t1);
+  if (S.alive) powerChanges(S, t0, t1);
   if (S.alive) runMoments(S, t0, dt);
   queueNews(S, t0, t1);
   flushInbox(S);

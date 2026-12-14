@@ -67,6 +67,7 @@ button.mini { font-size: 13px; padding: 3px 8px; }
 .feed li { margin: 0 0 12px; animation: appear .6s ease-out; }
 .feed .fn { color: #5a5248; font-size: 16px; border-left: 2px solid var(--line); padding-left: 10px; }
 .feed .fd { color: var(--accent); }
+.feed .fp { font-weight: 600; }
 @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .scene { margin-top: 24px; border-top: 2px solid var(--ink); padding-top: 8px; animation: appear .6s ease-out; }
 .result { border-bottom: 1px solid var(--line); padding-bottom: 8px; }

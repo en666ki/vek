@@ -1,7 +1,7 @@
 // Runtime consistency checks (docs/DESIGN.md §6.2). Run after every step and every choice.
 // A failure throws InvariantError: in tests and the Monte Carlo run that is a bug in data.
 
-import { InvariantError, TRUTH, ageAt } from './state.js';
+import { InvariantError, TRUTH, ageAt, ARMIES } from './state.js';
 import { placeExistsAt } from '../data/world.js';
 
 // Engine-owned fields: events may not change these, the engine changes them freely.
@@ -76,6 +76,11 @@ export function checkState(S, prev) {
   const spouses = Object.values(S.people).filter(p => p.rel === 'spouse' && p.alive && !p.flags.divorced);
   if (spouses.length > 1) err('у героя больше одного супруга');
 
+  for (const s of S.service) {
+    if (!ARMIES[s.army]) err(`неизвестная армия ${s.army}`);
+    if (s.to == null && ARMIES[s.army].ends != null && S.t > ARMIES[s.army].ends + 0.01) err(`служба в ${s.army} открыта после конца этой армии`);
+  }
+  if (S.alive && S.place === 'front.civil' && !S.service.some(s => s.to == null)) err('герой в армии Гражданской войны без открытой службы');
   const sv = [...S.service].sort((a, b) => a.from - b.from);
   for (let i = 1; i < sv.length; i++) {
     if (sv[i - 1].to == null || sv[i - 1].to > sv[i].from) err(`службы пересекаются: ${sv[i - 1].army} и ${sv[i].army}`);
