@@ -57,3 +57,42 @@ test('volunteers of 1914 come home from the front before it disappears', () => {
   assert.deepEqual(st.errors, []);
   assert.ok(st.evSeen['front.1917'] > 0, 'some volunteer survives to 1917');
 });
+
+test('time flows: lives are full of moments, and before 1918 no stretch of silence is long', () => {
+  const st = simulate({ n: 800 });
+  const sorted = [...st.gaps].sort((a, b) => a - b);
+  const p90 = sorted[Math.floor(sorted.length * 0.9)];
+  assert.ok(p90 <= 2.5, `90% of lives have no pause longer than 2.5 years before 1918, got ${p90}`);
+  assert.ok(st.moments.reduce((a, b) => a + b, 0) / st.moments.length >= 15);
+});
+
+test('a hero can marry and have children, and they show up as people', () => {
+  let married = 0, children = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const { S } = liveOne(seed, 'first');
+    const ppl = Object.values(S.people);
+    if (ppl.some(p => p.rel === 'spouse')) married++;
+    children += ppl.filter(p => p.rel === 'child').length;
+  }
+  assert.ok(married > 60, `married: ${married}`);
+  assert.ok(children > married, `children: ${children}`);
+});
+
+// Т1, CONTENT.md §4.5: at the front only what belongs to the front — no family photos, no fairs.
+test('at the front only front events happen', () => {
+  const st = simulate({ n: 1500 });
+  const wrong = [...st.atFront].filter(id => {
+    const ev = EVENTS[id];
+    return !(ev.where || []).includes('front.ww1') && ev.kind !== 'crisis' && !ev.atFront;
+  });
+  assert.deepEqual(wrong, []);
+});
+
+// CONTENT.md §2.3: the readthrough heroes live whole lives without a single error
+import { READTHROUGH } from './readthrough-heroes.js';
+test('readthrough heroes: 60 lives each, no errors', () => {
+  for (const locks of READTHROUGH) {
+    const st = simulate({ n: 60, locks });
+    assert.deepEqual(st.errors, [], JSON.stringify(locks));
+  }
+});

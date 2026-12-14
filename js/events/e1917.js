@@ -14,33 +14,47 @@ EV('draft.1917', {
   choices: [
     { id: 'go', text: 'Явиться в присутствие',
       fx: S => { S.service.push({ army: 'RIA', from: S.t, to: null }); setFlag(S, 'ww1soldier'); },
+      result: 'Остригли, выдали шинель с чужого плеча и винтовку Бердана — трёхлинеек на запасных не хватает. Учат колоть чучело и отдавать честь. На фронт обещают к лету.',
       log: 'Призван в армию 3 февраля 1917' },
     { id: 'lgota', text: 'Просить льготу как единственный сын',
       req: S => !people(S, 'sibling').some(p => p.sex === 'm') || 'у вас есть брат: льгота первого разряда не положена',
-      fx: S => setFlag(S, 'draftExempt'), log: 'Получил льготу I разряда' },
+      fx: S => setFlag(S, 'draftExempt'),
+      result: 'Присутствие проверило метрики и выдало свидетельство: ратник ополчения второго разряда, призыву не подлежит. Дома не поверили, пока не увидели бумагу.',
+      log: 'Получил льготу I разряда' },
     { id: 'hide', text: 'Не являться. Пересидеть у родни',
       fx: S => { for (const p of people(S, 'mother')) learns(S, p.id, 'draftEvasion'); },
       roll: { p: 0.35,
         good: { fx: S => setFlag(S, 'draftEvader'), text: 'Через три недели в Петрограде рухнула власть, и про вас забыли.' },
         bad: { fx: S => { S.record.push({ t: S.t, article: 'уклонение от воинской повинности', term: 0 });
           S.service.push({ army: 'RIA', from: S.t + 0.05, to: null }); setFlag(S, 'ww1soldier'); },
-          text: 'Урядник нашёл вас на сеновале. Под конвоем — в запасной полк.' } } },
+          text: S => (/\.(village|colony)$/.test(S.place) ? 'Урядник нашёл вас на сеновале. Под конвоем — в запасной полк.' : 'Дворник выдал за трёшку. Взяли ночью, из участка — под конвоем в запасной полк.') } } },
   ],
 });
+
+// Origins that a Soviet personnel officer reads as «чуждые»: the estates of the old order
+// and those who lived by trade or office.
+const badOrigin = S => ['noble', 'merchant', 'clergy', 'honorary'].includes(S.origin.estate)
+  || ['trader', 'landowner', 'priest', 'official', 'shopkeeper'].includes(S.origin.family);
+const coverOrigin = S => (S.origin.ethnicity === 'jewish' || S.place.endsWith('.city') ? 'worker' : 'peasant');
 
 EV('anketa.1924', {
   kind: 'key', when: { from: 1924.0, to: 1925.0 }, who: S => soviet(S) && literate(S),
   title: 'Анкета',
   reads: ['origin', 'service'], writes: ['anketa.*', 'people.*', 'flags.*'],
-  text: 'На службу без анкеты не берут. Пункт третий: «Социальное происхождение». Пункт седьмой: «Служили ли в белых армиях». В отделе кадров сидит бывший матрос с орденом Красного Знамени.',
+  text: S => `${badOrigin(S) ? 'С вашим происхождением анкета — это приговор или пропуск, смотря что напишете. ' : ''}На службу без анкеты не берут. Пункт третий: «Социальное происхождение». Пункт седьмой: «Служили ли в белых армиях». В отделе кадров сидит бывший матрос с орденом Красного Знамени.`,
   choices: [
     { id: 'truth', text: 'Писать как есть',
-      fx: S => { fillAnketa(S, 'socialOrigin'); fillAnketa(S, 'whiteService'); }, log: 'Анкета 1924: всё как есть' },
-    { id: 'lie', text: 'Написать «из крестьян»',
-      when: S => TRUTH.socialOrigin(S) !== 'peasant',
-      fx: S => { fillAnketa(S, 'socialOrigin', 'peasant'); fillAnketa(S, 'whiteService');
+      fx: S => { fillAnketa(S, 'socialOrigin'); fillAnketa(S, 'whiteService'); },
+      result: S => (badOrigin(S)
+        ? 'Кадровик прочёл, поднял глаза, снова прочёл. «Ну, посмотрим». Через неделю вас взяли — на должность пониже той, что обещали.'
+        : 'Кадровик пробежал глазами и кивнул: «Наш». Происхождение у вас правильное, и в этот раз оно работает на вас.'),
+      log: 'Анкета 1924: всё как есть' },
+    { id: 'lie', text: S => `Написать «${coverOrigin(S) === 'worker' ? 'из рабочих' : 'из крестьян'}»`,
+      when: S => badOrigin(S) && TRUTH.socialOrigin(S) !== coverOrigin(S),
+      fx: S => { fillAnketa(S, 'socialOrigin', coverOrigin(S)); fillAnketa(S, 'whiteService');
         for (const p of Object.values(S.people)) if (p.alive && ['father', 'mother', 'sibling'].includes(p.rel)) learns(S, p.id, 'falseOrigin');
         setFlag(S, 'hidOrigin'); },
+      result: 'Кадровик расписался не читая. Теперь у вас есть прошлое, которое надо помнить так же твёрдо, как настоящее. Родные знают правду.',
       log: 'В анкете 1924 скрыл происхождение' },
   ],
 });

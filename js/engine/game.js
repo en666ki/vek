@@ -1,17 +1,22 @@
 // The life loop. Pure functions over S, no DOM: the UI and the Monte Carlo bots drive it
 // the same way.
 //
-//   nextScene(S) -> scene to show, or { end: true } after death
-//   choose(S, choiceId) -> { text } result of the choice
+//   flow(S)       -> one beat of time: { scene } when a decision is due, otherwise the time
+//                    advances one step and { items } lists what happened (moments, news, deaths)
+//   nextScene(S)  -> runs flow() until a decision; { ...scene, passed: [items] } or { end }
+//   choose(S, id) -> { text } result of the choice
 //
-// Order inside nextScene: queued events (crises, follow-ups) -> key events due now ->
-// at most one pool event per time step -> advance time (aging, NPCs, background risk).
+// Decisions, in order: queued (crises, follow-ups) -> key events due now -> a pool event,
+// more likely the longer the hero has gone without deciding anything.
+// Between decisions time flows: aging, NPCs, background risk, news, and «moments» —
+// small happenings without a choice, weighted to who the hero is and what they did.
 
 import { EVENTS, eligible, bindRoles } from './events.js';
 import { checkState, checkWrites, snapshot, prevOf } from './invariants.js';
 import { InvariantError, ageAt, region, die, npcDie } from './state.js';
 import { chance, next, weighted } from './rng.js';
 import { queueNews, queueDeath, flushInbox } from './knowledge.js';
+import { checkVoice } from './voice.js';
 import {
   eraAt, CRISES, END_T, PLACES, baseMortality, controlAt, POWERS, placeExistsAt,
 } from '../data/world.js';
@@ -60,13 +65,14 @@ export function render(S) {
   if (ev.kind === 'crisis' && choices.filter(c => c.enabled).length < 2) {
     throw new InvariantError(`${id}: в кризисе меньше двух доступных вариантов`);
   }
-  const news = S.news.splice(0);
-  return {
+  const sc = {
     id, kind: ev.kind, title: typeof ev.title === 'function' ? ev.title(S, B) : ev.title,
     date: fmtDate(S.t), age: ageAt(S), place: PLACES[S.place].name,
     power: POWERS[controlAt(region(S), S.t)]?.name,
-    text: typeof ev.text === 'function' ? ev.text(S, B) : ev.text, choices, news,
+    text: typeof ev.text === 'function' ? ev.text(S, B) : ev.text, choices,
   };
+  checkVoice(S, [sc.title, sc.text, ...choices.map(c => `${c.text} ${c.reason || ''}`)].join('\n'), id, B);
+  return sc;
 }
 
 function pickCrisis(S, cause) {
@@ -75,35 +81,89 @@ function pickCrisis(S, cause) {
   return weighted(S.rng, cands.map(e => [e, e.weight]));
 }
 
-export function nextScene(S) {
-  if (S.scene) return render(S);
-  for (let guard = 0; guard < 500; guard++) {
-    if (!S.alive) return { end: true, death: S.death };
+// Moments per year of flowing time, and the most in one step.
+const MOMENT_RATE = 1.3;
+const MOMENTS_PER_STEP = 2;
 
-    while (S.pending.length) {
-      const q = S.pending.shift();
-      const ev = q.id ? EVENTS[q.id] : pickCrisis(S, q.cause);
-      if (ev && eligible(S, ev)) return present(S, ev);
-      if (!ev && (q.cause === 'oldage' || q.cause === 'illness')) {
-        die(S, q.cause);
-        return { end: true, death: S.death };
-      }
+// Chance of a pool decision this step: grows with time since the last decision.
+const poolChance = S => Math.min(1, 0.3 + 0.45 * (S.t - (S.lastDecisionT ?? S.t)));
+
+// The decision due right now, if any: { ev } or { end } (death without an event).
+function dueDecision(S) {
+  while (S.pending.length) {
+    const q = S.pending.shift();
+    const ev = q.id ? EVENTS[q.id] : pickCrisis(S, q.cause);
+    if (ev && eligible(S, ev)) return { ev };
+    if (!ev && (q.cause === 'oldage' || q.cause === 'illness')) {
+      die(S, q.cause);
+      return { end: true };
     }
-
-    const keys = Object.values(EVENTS)
-      .filter(e => e.kind === 'key' && eligible(S, e))
-      .sort((a, b) => (a.when?.from ?? 0) - (b.when?.from ?? 0));
-    if (keys.length) return present(S, keys[0]);
-
-    if (!S.poolTried) {
-      S.poolTried = true;
-      const pool = Object.values(EVENTS).filter(e => e.kind === 'pool' && eligible(S, e));
-      if (pool.length && chance(S.rng, 0.6)) return present(S, weighted(S.rng, pool.map(e => [e, e.weight])));
-    }
-
-    advance(S);
   }
-  throw new InvariantError('nextScene: 500 шагов без события — зацикливание');
+  const keys = Object.values(EVENTS)
+    .filter(e => e.kind === 'key' && eligible(S, e))
+    .sort((a, b) => (a.when?.from ?? 0) - (b.when?.from ?? 0));
+  if (keys.length) return { ev: keys[0] };
+  if (!S.poolTried) {
+    S.poolTried = true;
+    const pool = Object.values(EVENTS).filter(e => e.kind === 'pool' && eligible(S, e));
+    if (pool.length && chance(S.rng, poolChance(S))) return { ev: weighted(S.rng, pool.map(e => [e, e.weight])) };
+  }
+  return null;
+}
+
+export function flow(S) {
+  if (!S.alive) return { end: true, death: S.death, items: S.feed.splice(0) };
+  if (S.scene) return { scene: render(S) };
+  const d = dueDecision(S);
+  if (d?.end) return { end: true, death: S.death, items: S.feed.splice(0) };
+  if (d) return { scene: present(S, d.ev) };
+  advance(S);
+  const items = S.feed.splice(0);
+  if (!S.alive) return { end: true, death: S.death, items };
+  return { t: S.t, items };
+}
+
+export function nextScene(S) {
+  const passed = [];
+  for (let guard = 0; guard < 2000; guard++) {
+    const r = flow(S);
+    if (r.items) passed.push(...r.items);
+    if (r.end) return { end: true, death: S.death, passed };
+    if (r.scene) return { ...r.scene, passed };
+  }
+  throw new InvariantError('nextScene: 2000 шагов без события — зацикливание');
+}
+
+// The date in (t0, S.t] when a seasonal moment's month comes round, or null.
+function seasonT(S, ev, t0) {
+  const m = typeof ev.month === 'function' ? ev.month(S) : ev.month;
+  for (let y = Math.floor(t0); y <= Math.floor(S.t); y++) {
+    const t = y + m / 12;
+    if (t > t0 && t <= S.t) return t;
+  }
+  return null;
+}
+
+// Moments: weighted by the hero; each may change state within its declared writes.
+function runMoments(S, t0, dt) {
+  const want = Math.min(MOMENTS_PER_STEP, Math.floor(MOMENT_RATE * dt + next(S.rng)));
+  for (let i = 0; i < want; i++) {
+    const cands = Object.values(EVENTS).filter(e => e.kind === 'moment' && eligible(S, e)
+      && (!e.cooldown || S.t - (S.momentLast[e.id] ?? -99) >= e.cooldown)
+      && (e.month == null || seasonT(S, e, t0) != null));
+    if (!cands.length) return;
+    const ev = weighted(S.rng, cands.map(e => [e, typeof e.weight === 'function' ? e.weight(S) : e.weight]));
+    const at = ev.month == null ? t0 + (i + 1) / (want + 1) * dt : seasonT(S, ev, t0);
+    const B = bindRoles(S, ev);
+    const before = snapshot(S);
+    const out = ev.fx ? ev.fx(S, B) : undefined;
+    const text = typeof ev.text === 'function' ? ev.text(S, B, out) : ev.text;
+    checkWrites(ev.id, before, snapshot(S), ev.writes);
+    checkVoice(S, text, ev.id, B);
+    S.done[ev.id] = true;
+    S.momentLast[ev.id] = S.t;
+    S.feed.push({ t: at, kind: 'moment', ev: ev.id, text, place: S.place });
+  }
 }
 
 // Next key event start inside (t0, t1], so a big step never jumps over a key date.
@@ -154,8 +214,10 @@ export function advance(S) {
     if (chance(S.rng, 1 - Math.pow(1 - c.pYear, overlap))) S.pending.push({ cause: c.cause, crisis: c.id });
   }
 
+  if (S.alive) runMoments(S, t0, dt);
   queueNews(S, t0, t1);
   flushInbox(S);
+  S.feed.sort((a, b) => a.t - b.t);
 
   checkState(S, prev);
   S.lastT = S.t;
@@ -186,6 +248,7 @@ export function choose(S, choiceId) {
     if (br.text) parts.push(typeof br.text === 'function' ? br.text(S, B) : br.text);
   }
   checkWrites(id, before, snapshot(S), ev.writes);
+  checkVoice(S, parts.join('\n'), `${id}/${c.id}`, B);
 
   S.trail.push({
     ev: id, t: S.scene.t, title: typeof ev.title === 'function' ? ev.title(S, B) : ev.title,
@@ -193,6 +256,7 @@ export function choose(S, choiceId) {
   });
   if (c.log) S.log.push({ t: S.scene.t, text: typeof c.log === 'function' ? c.log(S, B) : c.log });
   S.done[id] = true;
+  S.lastDecisionT = S.t;
   S.scene = null;
   if (c.goto && S.alive) S.pending.unshift({ id: c.goto });
   checkState(S, prev);

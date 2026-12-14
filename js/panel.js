@@ -15,7 +15,7 @@ const EDU = {
   heder: 'хедер', church: 'школа при кирхе', primary: 'начальное училище', gymnasium: 'гимназия',
   seminary: 'семинария', courses: 'курсы', university: 'университет', yeshiva: 'ешива',
   cadet: 'кадетский корпус', institute: 'институт благородных девиц', teachers: 'учительская семинария',
-  commercial: 'коммерческое училище', diocesan: 'епархиальное училище',
+  commercial: 'коммерческое училище', likbez: 'ликбез', diocesan: 'епархиальное училище',
 };
 const REL = { father: ['отец'], mother: ['мать'], sibling: ['брат', 'сестра'], beloved: ['милый', 'милая'],
   spouse: ['муж', 'жена'], child: ['сын', 'дочь'], friend: ['товарищ', 'подруга'] };

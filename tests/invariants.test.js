@@ -81,6 +81,10 @@ test('lint: catches broken events', () => {
   EV('bad.flag', { kind: 'pool', who: S => S.flags.neverSet, title: 't', text: 't', choices: [{ id: 'a', text: 'a', fx: S => setFlagLike(S) }] });
   EV('bad.goto', { kind: 'pool', title: 't', text: 't', choices: [{ id: 'a', text: 'a', goto: 'missing' }, { id: 'a', text: 'b' }] });
   EV('bad.write', { kind: 'pool', title: 't', text: 't', writes: ['origin.sex', 'nonsense'], choices: [{ id: 'a', text: 'a' }] });
+  EV('bad.silent', { kind: 'pool', title: 't', text: 't', choices: [{ id: 'quiet', text: 'a' }] });
+  EV('bad.moment', { kind: 'moment', text: 't', choices: [{ id: 'a', text: 'a', result: 'r' }] });
+  EV('bad.case', { kind: 'moment', text: (S, B) => `Сватается за ${S.people[B.s].first}` });
+  EV('bad.season', { kind: 'moment', text: 'Пасха. Звон.' });
   const { errors } = lint(EVENTS);
   const has = re => assert.ok(errors.some(e => re.test(e)), `expected ${re} in\n${errors.join('\n')}`);
   has(/bad\.when: окно дат пустое/);
@@ -92,5 +96,22 @@ test('lint: catches broken events', () => {
   has(/bad\.write: writes: происхождение/);
   has(/bad\.write: writes: неизвестное поле nonsense/);
   has(/нет кризисного события для причины famine/);
+  has(/bad\.silent: вариант quiet: нет текста последствий/);
+  has(/bad\.moment: у мимолётного события не бывает вариантов/);
+  has(/bad\.case: имя после предлога «за»/);
+  has(/bad\.season: сезонное мимолётное событие без month/);
 });
 function setFlagLike() {}
+
+test('flow: steps time without a decision and reports what happened', async () => {
+  clearEvents();
+  const { flow } = await import('../js/engine/game.js');
+  EV('m.test', { kind: 'moment', cooldown: 0.5, text: 'Шёл дождь.' });
+  const S = createLife(3);
+  const t0 = S.t;
+  let items = [];
+  for (let i = 0; i < 10; i++) { const r = flow(S); items = items.concat(r.items || []); }
+  assert.ok(S.t > t0);
+  assert.ok(items.some(x => x.kind === 'moment' && x.text === 'Шёл дождь.'));
+  assert.ok(items.every((x, i) => i === 0 || x.t >= items[i - 1].t - 1e-9 || x.kind !== items[i - 1].kind));
+});

@@ -68,7 +68,7 @@ export function queueNews(S, t0, t1) {
     if (n.who && !n.who(S)) continue;
     const ch = channel(S);
     const text = ch.via === 'paper' ? (n.paper || n.talk) : (n.talk || n.paper);
-    deliver(S, { due: n.t + ch.delay, id: n.id, src: ch.via === 'paper' && !n.paper ? talkSource(S) : ch.src, text });
+    deliver(S, { due: n.t + (n.immediate ? 0 : ch.delay), id: n.id, src: ch.via === 'paper' && !n.paper ? talkSource(S) : ch.src, text });
   }
 }
 
@@ -76,7 +76,9 @@ export function queueNews(S, t0, t1) {
 export function queueDeath(S, p) {
   const sameRegion = PLACES[p.place]?.region === region(S);
   const verb = p.sex === 'f' ? 'умерла' : 'умер';
-  const rel = { father: 'Отец', mother: 'Мать', sibling: p.sex === 'f' ? 'Сестра' : 'Брат' }[p.rel] || '';
+  const f = p.sex === 'f';
+  const rel = { father: 'Отец', mother: 'Мать', sibling: f ? 'Сестра' : 'Брат', spouse: f ? 'Жена' : 'Муж',
+    child: f ? 'Дочь' : 'Сын', beloved: '', friend: f ? 'Подруга' : 'Товарищ' }[p.rel] || '';
   const delay = sameRegion ? 0 : literate(S) ? 0.15 + next(S.rng) * 0.5 : 0.5 + next(S.rng) * 2;
   const src = sameRegion ? null : literate(S) ? 'Письмо' : 'Земляки передали';
   deliver(S, { due: p.died + delay, person: p.id, src, text: `${rel} ${p.first} ${verb}.`.trim(), name: fullName(p) });
@@ -90,7 +92,7 @@ export function flushInbox(S) {
   for (const x of arrived) {
     if (x.person) S.knownDeaths[x.person] = true;
     S.known.push({ t: x.due, src: x.src, text: x.text });
-    S.news.push({ t: x.due, src: x.src, text: x.text });
+    S.feed.push({ t: x.due, kind: x.person ? 'death' : 'news', src: x.src, text: x.text, id: x.id });
   }
   if (S.known.length > KNOWN_CAP) S.known.splice(0, S.known.length - KNOWN_CAP);
   return arrived;

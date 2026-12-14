@@ -5,8 +5,8 @@ import { InvariantError, TRUTH, ageAt } from './state.js';
 import { placeExistsAt } from '../data/world.js';
 
 // Engine-owned fields: events may not change these, the engine changes them freely.
-const ENGINE = new Set(['rng', 'done', 'pending', 'trail', 'news', 'log', 'lastT', 't', 'v', 'seed', 'scene', 'poolTried',
-  'inbox', 'known', 'knownDeaths']);
+const ENGINE = new Set(['rng', 'done', 'pending', 'trail', 'log', 'lastT', 't', 'v', 'seed', 'scene', 'poolTried',
+  'inbox', 'known', 'knownDeaths', 'feed', 'momentLast', 'lastDecisionT']);
 const FROZEN = new Set(['origin', 'birth', 'surname', 'hero']);
 
 // Flat view of the state for write tracking: path -> JSON string.

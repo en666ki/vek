@@ -6,13 +6,13 @@ import { ageAt, region } from './state.js';
 
 export const EVENTS = {};
 
-const KINDS = new Set(['key', 'pool', 'crisis']);
+const KINDS = new Set(['key', 'pool', 'crisis', 'moment']);
 
 export function EV(id, def) {
   if (EVENTS[id]) throw new Error(`event ${id} defined twice`);
   if (!KINDS.has(def.kind)) throw new Error(`event ${id}: unknown kind ${def.kind}`);
   EVENTS[id] = {
-    id, once: def.kind !== 'crisis', weight: 1, reads: [], writes: [], needs: [], ...def,
+    id, once: def.kind !== 'crisis' && !def.cooldown, weight: 1, reads: [], writes: [], needs: [], ...def,
   };
   return EVENTS[id];
 }

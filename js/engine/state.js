@@ -97,8 +97,8 @@ export function createLife(seed, locks = {}) {
     people: {}, patrons: [],
     flags: {},
     // engine bookkeeping
-    done: {}, pending: [], trail: [], news: [], log: [], lastT: START_T,
-    inbox: [], known: [], knownDeaths: {},
+    done: {}, pending: [], trail: [], log: [], lastT: START_T,
+    inbox: [], known: [], knownDeaths: {}, feed: [], momentLast: {}, lastDecisionT: START_T,
   };
   makeFamily(S);
   return S;

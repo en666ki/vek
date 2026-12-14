@@ -6,7 +6,9 @@ import { EV } from '../engine/events.js';
 import { die, setFlag, addPerson, learns, ageAt, has } from '../engine/state.js';
 
 const village = S => /\.(village|colony)$/.test(S.place);
-const faithWord = S => ({ orthodox: 'батюшку', oldbeliever: 'начётчика', judaism: 'раввина', catholic: 'ксёндза', lutheran: 'пастора' })[S.origin.confession];
+// zemstvo hospitals: CONTENT.md Т4
+const zemstvoHere = S => S.t < 1918 && (['ryazan.village', 'poltava.village', 'volga.colony'].includes(S.place) || (S.place === 'lutsk.village' && S.t >= 1911.5));
+const faithWord = S => ({ orthodox: 'батюшку', oldbeliever: 'начётчика', judaism: 'раввина', catholic: S.origin.ethnicity === 'polish' ? 'ксёндза' : 'патера', lutheran: 'пастора' })[S.origin.confession];
 
 // A deadly roll: survive with health loss, or die with the given text.
 const deadly = (p, cause, deathText, okText = 'Выжили. Сил стало меньше.') => ({
@@ -21,7 +23,7 @@ function careChoices(cause, base, deathText) {
   return [
     { id: 'doctor', text: 'Звать доктора, отдать последние деньги', req: S => S.wealth >= 1 || 'денег на доктора нет',
       fx: S => { S.wealth -= 1; }, roll: deadly(base * 0.55, cause, deathText) },
-    { id: 'hospital', text: S => (S.t < 1918 && village(S) ? 'Везти в земскую больницу' : 'В больницу'),
+    { id: 'hospital', text: S => (zemstvoHere(S) ? 'Везти в земскую больницу' : village(S) ? 'Везти в больницу в город' : 'В больницу'),
       roll: deadly(base * 0.75, cause, deathText, 'Фельдшер ругался, что поздно привезли, но выходили.') },
     { id: 'pray', text: S => `Звать ${faithWord(S)}, молиться`,
       fx: S => { S.faith = Math.min(3, S.faith + 1); }, roll: deadly(base, cause, deathText, 'Отмолили. Так говорят.') },
@@ -33,7 +35,7 @@ EV('crisis.illness.child', {
   kind: 'crisis', cause: 'illness', age: [8, 14],
   title: 'Горячка',
   reads: ['wealth', 'faith'], writes: ['alive', 'death', 'health', 'wealth', 'faith'],
-  text: S => `Горло обложило, жар такой, что мать не отходит. ${S.t < 1918 ? 'В соседнем доме двое ребят уже от дифтерита померли.' : ''}`,
+  text: S => `Горло обложило, жар такой, что от вас не отходят ни днём ни ночью. ${S.t < 1918 ? 'В соседнем доме двое ребят уже от дифтерита померли.' : ''}`,
   choices: careChoices('illness', 0.3, 'Не выходили.'),
 });
 
@@ -59,14 +61,21 @@ EV('crisis.oldage', {
   kind: 'crisis', cause: 'oldage', age: [65, 120],
   title: 'Старость',
   reads: ['people.*'], writes: ['alive', 'death', 'faith'],
-  text: S => `Вам ${ageAt(S)}. Ноги не держат, и вы это знаете.`,
+  text: S => `Вам ${ageAt(S)}. Ноги не держат, и вы это знаете. ${Object.values(S.people).some(p => p.alive && p.rel === 'child') ? 'Дети приезжают по очереди и говорят с вами громко, как с глухим.' : 'Из своих никого не осталось рядом.'}`,
   choices: [
     { id: 'family', text: 'Собрать своих, сказать, что хотели',
-      fx: S => die(S, 'oldage', 'Умерли в своей постели, при своих.') },
+      when: S => Object.values(S.people).some(p => p.alive && p.place === S.place && ['spouse', 'child', 'sibling'].includes(p.rel)),
+      fx: S => die(S, 'oldage', 'Умерли в своей постели, при своих.'),
+      result: S => `Пришли все, кто был рядом: ${Object.values(S.people).filter(p => p.alive && p.place === S.place && ['spouse', 'child', 'sibling'].includes(p.rel)).map(p => p.first).join(', ')}. Вы сказали, что хотели. Не всё.` },
     { id: 'faith', text: S => `Позвать ${faithWord(S)}`,
-      fx: S => { S.faith = 3; die(S, 'oldage', 'Умерли с молитвой.'); } },
+      fx: S => { S.faith = 3; die(S, 'oldage', 'Умерли с молитвой.'); },
+      result: S => (S.t > 1930 && S.t < 1990 ? 'Пришёл тайком, к ночи, без облачения. Прочитал что положено. Ушёл до света.' : 'Пришёл, прочитал что положено. Вы слушали и не боялись.') },
+    { id: 'remember', text: 'Перебрать старые письма и карточки',
+      fx: S => die(S, 'oldage', 'Умерли над старыми письмами.'),
+      result: S => `Карточки, письма, справки. Половины людей на них никто, кроме вас, уже не помнит. ${S.log.length ? 'Вспоминается почему-то не главное.' : ''}`.trim() },
     { id: 'alone', text: 'Никого не звать',
-      fx: S => die(S, 'oldage', 'Умерли тихо, никого не потревожив.') },
+      fx: S => die(S, 'oldage', 'Умерли тихо, никого не потревожив.'),
+      result: 'Вы лежите и слушаете, как за стеной живут другие. Это не страшно.' },
   ],
 });
 
@@ -79,8 +88,8 @@ EV('crisis.cholera', {
     { id: 'boil', text: 'Кипятить воду, мыть руки, как велят доктора', roll: deadly(0.05, 'cholera', 'Не уберегла и кипячёная вода.', 'Обошло стороной.') },
     { id: 'leave', text: 'Уехать к родне, пока не уймётся', req: S => S.wealth >= 1 || 'не на что ехать',
       fx: S => { S.wealth -= 1; }, roll: deadly(0.03, 'cholera', 'Холера доехала вместе с вами.', 'Переждали.') },
-    { id: 'pray', text: 'Ходить крестным ходом, как все', fx: S => { S.faith = Math.min(3, S.faith + 1); },
-      roll: deadly(0.15, 'cholera', 'Умерли от холеры через день после крестного хода.', 'Обошло стороной.') },
+    { id: 'pray', text: S => (['orthodox', 'oldbeliever'].includes(S.origin.confession) ? 'Ходить крестным ходом, как все' : 'Молиться вместе со всеми'), fx: S => { S.faith = Math.min(3, S.faith + 1); },
+      roll: deadly(0.15, 'cholera', 'Умерли от холеры через три дня.', 'Обошло стороной.') },
   ],
 });
 
