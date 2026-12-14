@@ -1,0 +1,11 @@
+{
+  "name": "vek",
+  "private": true,
+  "type": "module",
+  "description": "Text game: a life born in the Russian Empire in 1898",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node tools/lint.js",
+    "sim": "node tools/simulate.js"
+  }
+}

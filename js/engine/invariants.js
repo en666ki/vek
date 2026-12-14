@@ -1,0 +1,98 @@
+// Runtime consistency checks (docs/DESIGN.md §6.2). Run after every step and every choice.
+// A failure throws InvariantError: in tests and the Monte Carlo run that is a bug in data.
+
+import { InvariantError, TRUTH, ageAt } from './state.js';
+import { placeExistsAt } from '../data/world.js';
+
+// Engine-owned fields: events may not change these, the engine changes them freely.
+const ENGINE = new Set(['rng', 'done', 'pending', 'trail', 'news', 'log', 'lastT', 't', 'v', 'seed', 'scene', 'poolTried']);
+const FROZEN = new Set(['origin', 'birth', 'surname', 'hero']);
+
+// Flat view of the state for write tracking: path -> JSON string.
+export function snapshot(S) {
+  const out = {};
+  for (const [k, v] of Object.entries(S)) {
+    if (ENGINE.has(k)) continue;
+    if (k === 'flags') {
+      for (const [f, fv] of Object.entries(v)) out[`flags.${f}`] = JSON.stringify(fv);
+    } else if (k === 'anketa') {
+      for (const [f, fv] of Object.entries(v)) out[`anketa.${f}`] = JSON.stringify(fv);
+    } else if (k === 'people') {
+      for (const [id, p] of Object.entries(v)) {
+        for (const [f, fv] of Object.entries(p)) out[`people.${id}.${f}`] = JSON.stringify(fv);
+      }
+    } else {
+      out[k] = JSON.stringify(v);
+    }
+  }
+  return out;
+}
+
+export function changedPaths(before, after) {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys].filter(k => before[k] !== after[k]);
+}
+
+// 'people.*' covers any person's field, 'flags.*' any flag, 'anketa.*' any anketa field.
+export function covered(path, writes) {
+  return writes.some(w => w === path || (w.endsWith('.*') && path.startsWith(w.slice(0, -1)))
+    || (path.startsWith(w + '.')));
+}
+
+export function checkWrites(evId, before, after, writes) {
+  const bad = changedPaths(before, after).filter(p => !covered(p, writes));
+  if (bad.length) throw new InvariantError(`${evId}: необъявленные изменения: ${bad.join(', ')}`);
+}
+
+// Minimal copy of what checkState compares against the previous state.
+export function prevOf(S) {
+  const people = {};
+  for (const [id, p] of Object.entries(S.people)) people[id] = { alive: p.alive };
+  const out = { people };
+  for (const k of FROZEN) out[k] = structuredClone(S[k]);
+  return out;
+}
+
+// Pairs of flags that must never be set together.
+export const MUTEX = [
+  ['emigrated', 'kolkhoz'],
+];
+
+export function checkState(S, prev) {
+  const err = m => { throw new InvariantError(m); };
+  if (S.t < S.lastT) err(`время пошло назад: ${S.t} < ${S.lastT}`);
+  if (!S.alive && !S.death) err('герой мёртв без записи о смерти');
+  if (S.alive && S.death) err('у живого героя есть запись о смерти');
+  if (S.alive && !placeExistsAt(S.place, S.t)) err(`место ${S.place} не существует в ${S.t.toFixed(2)}`);
+  if (ageAt(S) < 8) err('герою меньше 8 лет');
+
+  for (const p of Object.values(S.people)) {
+    if (!p.alive && p.died == null) err(`${p.id} мёртв без даты смерти`);
+    if (p.alive && p.died != null) err(`${p.id} жив, но у него есть дата смерти`);
+    if (p.alive && S.t - p.born > 110) err(`${p.id} живёт больше 110 лет`);
+    if (prev?.people?.[p.id] && !prev.people[p.id].alive && p.alive) err(`${p.id} воскрес`);
+  }
+  const spouses = Object.values(S.people).filter(p => p.rel === 'spouse' && p.alive && !p.flags.divorced);
+  if (spouses.length > 1) err('у героя больше одного супруга');
+
+  const sv = [...S.service].sort((a, b) => a.from - b.from);
+  for (let i = 1; i < sv.length; i++) {
+    if (sv[i - 1].to == null || sv[i - 1].to > sv[i].from) err(`службы пересекаются: ${sv[i - 1].army} и ${sv[i].army}`);
+  }
+
+  for (const field of Object.keys(TRUTH)) {
+    const e = S.anketa[field];
+    if (!e) continue;
+    const isLie = S.anketa.lies.some(l => l.field === field);
+    if ((e.v !== e.truth) !== isLie) err(`анкета: ${field} — запись о лжи не совпадает с ответом`);
+  }
+  for (const l of S.anketa.lies) if (!S.anketa[l.field]) err(`анкета: ложь в незаполненном поле ${l.field}`);
+
+  for (const [a, b] of MUTEX) if (S.flags[a] && S.flags[b]) err(`несовместимые флаги ${a} и ${b}`);
+
+  if (prev) {
+    for (const k of FROZEN) {
+      if (JSON.stringify(prev[k]) !== JSON.stringify(S[k])) err(`изменилось врождённое поле ${k}`);
+    }
+  }
+}

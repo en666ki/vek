@@ -1,0 +1,189 @@
+// Life state: creation, family generation and the small API events use to touch state.
+// Everything an event may read or write lives in S; S is plain JSON (save = JSON.stringify).
+
+import { NAMES, femSurname, infantMortality, birthsRange } from '../data/origins.js';
+import { BIRTH_YEAR, START_T, PLACES } from '../data/world.js';
+import { makeRng, next, int, pick, chance } from './rng.js';
+import { sampleOrigin } from './origin.js';
+
+export class InvariantError extends Error {}
+
+export function ageAt(S, t = S.t) {
+  return Math.floor(t - S.birth);
+}
+
+export const region = S => PLACES[S.place].region;
+
+function nameFor(rng, eth, sex, surname) {
+  const pool = NAMES[eth] || NAMES.russian;
+  return { first: pick(rng, pool[sex]), last: sex === 'f' ? femSurname(eth, surname) : surname };
+}
+
+export function fullName(p) {
+  return `${p.first} ${p.last}`;
+}
+
+// Members of one family do not share a first name. (A dead child's name was sometimes given
+// again, but on screen two identical names read as a bug, so the engine avoids it.)
+function uniqueName(S, eth, sex, surname) {
+  const taken = new Set([S.hero.first, ...Object.values(S.people).map(p => p.first)]);
+  for (let i = 0; i < 20; i++) {
+    const n = nameFor(S.rng, eth, sex, surname);
+    if (!taken.has(n.first)) return n;
+  }
+  return nameFor(S.rng, eth, sex, surname);
+}
+
+function npc(S, rel, sex, born, extra = {}) {
+  const id = `${rel}${Object.keys(S.people).length}`;
+  const eth = extra.ethnicity || S.origin.ethnicity;
+  const p = {
+    id, rel, sex, born, ...uniqueName(S, eth, sex, extra.surname || S.surname),
+    alive: true, died: null, cause: null, place: S.origin.place,
+    knows: [], attitude: rel === 'father' || rel === 'mother' ? 1 : 0, flags: {},
+  };
+  S.people[id] = p;
+  return p;
+}
+
+// Parents and siblings. Siblings born before the start have passed infant/child mortality
+// already (HISTORY.md §2); the hero survived by definition.
+function makeFamily(S) {
+  const o = S.origin;
+  const r = S.rng;
+  npc(S, 'father', 'm', BIRTH_YEAR - int(r, 24, 38));
+  npc(S, 'mother', 'f', BIRTH_YEAR - int(r, 19, 32));
+  const [lo, hi] = birthsRange(o);
+  const births = int(r, lo, hi);
+  const heroIdx = int(r, 0, Math.min(births - 1, 5));
+  const firstBirth = BIRTH_YEAR - heroIdx * 2 - int(r, 0, 1);
+  const imr = infantMortality(o) / 1000;
+  for (let i = 0; i < births; i++) {
+    if (i === heroIdx) continue;
+    const born = firstBirth + i * 2 + next(r) * 0.9;
+    if (born >= START_T) break; // later children may come as events
+    const sib = npc(S, 'sibling', chance(r, 0.51) ? 'm' : 'f', born);
+    const age = START_T - born;
+    // infant mortality over the first year, then half as much again spread over ages 1–5
+    const q = imr * Math.min(age, 1) + imr * 0.5 * Math.min(Math.max((age - 1) / 4, 0), 1);
+    if (chance(r, Math.min(q, 0.9))) {
+      sib.alive = false;
+      sib.died = born + Math.min(age, 0.2 + next(r) * 2);
+      sib.cause = 'infancy';
+    }
+  }
+}
+
+export function createLife(seed, locks = {}) {
+  const rng = makeRng(seed);
+  const origin = sampleOrigin(rng, locks);
+  const pool = NAMES[origin.ethnicity];
+  const surname = pick(rng, pool.sur);
+  const S = {
+    v: 1, seed, rng,
+    t: START_T, birth: BIRTH_YEAR + next(rng) * 0.49, // born Jan–Jun: 8 years old in July 1906
+    alive: true, death: null,
+    origin, surname,
+    hero: nameFor(rng, origin.ethnicity, origin.sex, surname),
+    place: origin.place, abroad: false,
+    health: 3, wealth: initialWealth(origin), edu: 'none', skills: [], faith: 2,
+    party: null, service: [], record: [], roles: [],
+    anketa: { filled: false, lies: [] },
+    people: {}, patrons: [],
+    flags: {},
+    // engine bookkeeping
+    done: {}, pending: [], trail: [], news: [], log: [], lastT: START_T,
+  };
+  makeFamily(S);
+  return S;
+}
+
+function initialWealth(o) {
+  if (o.estate === 'noble' || o.estate === 'merchant') return 3;
+  if (o.estate === 'honorary' || o.family === 'colonist' || o.estate === 'cossack') return 2;
+  if (o.family === 'farmhand') return 0;
+  return 1;
+}
+
+// ---- API for events ---------------------------------------------------------------
+
+export function people(S, rel, { alive = true } = {}) {
+  return Object.values(S.people).filter(p => p.rel === rel && (!alive || p.alive));
+}
+
+// The person bound to `role` for the current event. Throws if missing or dead: texts must
+// never mention people who do not exist.
+export function person(S, B, role) {
+  const id = B?.[role];
+  const p = id && S.people[id];
+  if (!p) throw new InvariantError(`роль ${role} не привязана к событию`);
+  if (!p.alive) throw new InvariantError(`${role} (${p.id}) мёртв, но упомянут в тексте`);
+  return p;
+}
+
+export function die(S, cause, text) {
+  S.alive = false;
+  S.death = { t: S.t, cause, place: S.place, text: text || null };
+}
+
+export function npcDie(S, id, cause) {
+  const p = S.people[id];
+  p.alive = false;
+  p.died = S.t;
+  p.cause = cause;
+}
+
+export function setFlag(S, f, v = true) {
+  if (v) S.flags[f] = v; else delete S.flags[f];
+}
+
+export const has = (S, f) => !!S.flags[f];
+
+export function moveTo(S, place) {
+  if (!PLACES[place]) throw new InvariantError(`нет места ${place}`);
+  S.place = place;
+}
+
+// ---- Anketa: what the state knows vs the truth -----------------------------------
+
+// Truth for each anketa field, derived from the real biography.
+export const TRUTH = {
+  socialOrigin: S => ({
+    peasant: 'peasant', cossack: 'peasant', meshchane: 'meshchane', merchant: 'merchant',
+    clergy: 'clergy', noble: 'noble', honorary: 'merchant',
+  })[S.origin.estate],
+  whiteService: S => S.service.some(s => s.army === 'white'),
+  relativesAbroad: S => Object.values(S.people).some(p => p.alive && PLACES[p.place]?.region === 'abroad'),
+};
+
+// Write an anketa field. The entry keeps the truth at the time of writing: a lie is a value
+// that differed from the truth *then*. Later the truth may change (a brother emigrates) —
+// that makes the anketa stale, not false; the next anketa asks again.
+export function fillAnketa(S, field, value) {
+  if (!TRUTH[field]) throw new InvariantError(`нет поля анкеты ${field}`);
+  S.anketa.filled = true;
+  const truth = TRUTH[field](S);
+  const v = value === undefined ? truth : value;
+  S.anketa[field] = { v, truth, t: S.t };
+  S.anketa.lies = S.anketa.lies.filter(l => l.field !== field);
+  if (v !== truth) S.anketa.lies.push({ field, t: S.t, place: S.place });
+}
+
+export const lied = (S, field) => S.anketa.lies.some(l => l.field === field);
+
+// How exposed a secret is: living people near the hero who know it, weighted by attitude.
+export function exposure(S, secret) {
+  const here = region(S);
+  let x = 0;
+  for (const p of Object.values(S.people)) {
+    if (!p.alive || !p.knows.includes(secret)) continue;
+    if (PLACES[p.place]?.region !== here) continue;
+    x += p.attitude < 0 ? 2 : p.attitude > 0 ? 0.3 : 1;
+  }
+  return x;
+}
+
+export function learns(S, id, secret) {
+  const p = S.people[id];
+  if (!p.knows.includes(secret)) p.knows.push(secret);
+}
