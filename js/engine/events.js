@@ -35,13 +35,17 @@ export function ageWindow(ev) {
 }
 
 // People that must exist (alive) for the event, picked deterministically by the engine.
-// `needs` entries: 'father', 'mother', 'sibling', 'spouse', ... (a `rel` value).
+// A `needs` entry is a rel ('father') or { as, rel, pick(S, p) } to bind a specific kind of
+// person, e.g. { as: 'brother', rel: 'sibling', pick: (S, p) => p.sex === 'm' }.
+export const needSpec = n => (typeof n === 'string' ? { as: n, rel: n } : n);
+
 export function bindRoles(S, ev) {
   const B = {};
-  for (const role of ev.needs) {
-    const cands = Object.values(S.people).filter(p => p.rel === role && p.alive);
+  for (const n of ev.needs) {
+    const { as, rel, pick } = needSpec(n);
+    const cands = Object.values(S.people).filter(p => p.rel === rel && p.alive && (!pick || pick(S, p)));
     if (!cands.length) return null;
-    B[role] = cands[0].id;
+    B[as] = cands[0].id;
   }
   return B;
 }

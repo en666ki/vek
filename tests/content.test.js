@@ -11,10 +11,10 @@ test('lint has no errors', () => {
   assert.deepEqual(errors, []);
 });
 
-test('Monte Carlo: 600 lives, no invariant errors, every event and choice reachable', () => {
-  const st = simulate({ n: 600 });
+test('Monte Carlo: 3000 lives, no invariant errors, every event and choice reachable', () => {
+  const st = simulate({ n: 3000 });
   assert.deepEqual(st.errors, []);
-  assert.equal(st.lives, 600);
+  assert.equal(st.lives, 3000);
   assert.deepEqual(st.unseenEvents, []);
   assert.deepEqual(st.unseenChoices, []);
 });
@@ -41,7 +41,19 @@ test('locked origins reach their own key events (Ryazan peasant boy meets Stolyp
   assert.ok(st.evSeen['draft.1917'] > 0);
 });
 
-test('Warsaw is under German occupation in February 1917: no imperial draft there', () => {
-  const st = simulate({ n: 200, locks: { place: 'warsaw.city', sex: 'm' } });
-  assert.equal(st.evSeen['draft.1917'] ?? 0, 0);
+test('Warsaw is under German occupation in February 1917: only those who fled east are drafted', () => {
+  let stayed = 0, fled = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const { S } = liveOne(seed, 'random', { place: 'warsaw.city', sex: 'm' });
+    const drafted = S.trail.some(x => x.ev === 'draft.1917');
+    if (S.flags.stayedUnderOccupation) { stayed++; assert.ok(!drafted, `seed ${seed}: drafted under German occupation`); }
+    if (drafted) { fled++; assert.ok(S.flags.refugee, `seed ${seed}: drafted without having fled`); }
+  }
+  assert.ok(stayed > 0 && fled > 0, `stayed ${stayed}, fled ${fled}`);
+});
+
+test('volunteers of 1914 come home from the front before it disappears', () => {
+  const st = simulate({ n: 600, locks: { sex: 'm' }, strategies: ['first'] });
+  assert.deepEqual(st.errors, []);
+  assert.ok(st.evSeen['front.1917'] > 0, 'some volunteer survives to 1917');
 });

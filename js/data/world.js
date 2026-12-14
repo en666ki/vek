@@ -8,23 +8,23 @@ export const END_T = 1999;       // hard stop: nobody born in 1898 plays past th
 
 // Powers. `soviet` marks the states where Soviet campaigns (anketa, purges, kolkhoz) apply.
 export const POWERS = {
-  RE: { name: 'Российская империя' },
-  RR: { name: 'Российская республика (Временное правительство)' },
-  RSFSR: { name: 'РСФСР', soviet: true },
-  UkrSSR: { name: 'Украинская ССР', soviet: true },
-  LSSR: { name: 'Советская Латвия', soviet: true },
-  USSR: { name: 'СССР', soviet: true },
-  UNR: { name: 'Украинская Народная Республика' },
-  HETMAN: { name: 'Украинская держава' },
-  WHITE: { name: 'Вооружённые силы Юга России' },
-  PL: { name: 'Польская Республика' },
-  LV: { name: 'Латвийская Республика' },
-  DE_OCC: { name: 'германская оккупация' },
-  AH_OCC: { name: 'австро-венгерская оккупация' },
-  RF: { name: 'Российская Федерация' },
-  UA: { name: 'Украина' },
-  ABROAD: { name: 'заграница' },
-  ARMY: { name: 'действующая армия' },
+  RE: { name: 'Российская империя', talk: 'Государь император' },
+  RR: { name: 'Российская республика (Временное правительство)', talk: 'Временное правительство' },
+  RSFSR: { name: 'РСФСР', soviet: true, talk: 'большевики, Совнарком' },
+  UkrSSR: { name: 'Украинская ССР', soviet: true, talk: 'большевики' },
+  LSSR: { name: 'Советская Латвия', soviet: true, talk: 'красные, Стучка' },
+  USSR: { name: 'СССР', soviet: true, talk: 'советская власть' },
+  UNR: { name: 'Украинская Народная Республика', talk: 'Рада, Директория' },
+  HETMAN: { name: 'Украинская держава', talk: 'гетман Скоропадский и немцы' },
+  WHITE: { name: 'Вооружённые силы Юга России', talk: 'добровольцы, Деникин' },
+  PL: { name: 'Польская Республика', talk: 'Польша' },
+  LV: { name: 'Латвийская Республика', talk: 'латвийское правительство' },
+  DE_OCC: { name: 'германская оккупация', talk: 'немцы' },
+  AH_OCC: { name: 'австро-венгерская оккупация', talk: 'австрийцы' },
+  RF: { name: 'Российская Федерация', talk: 'Россия' },
+  UA: { name: 'Украина', talk: 'Украина' },
+  ABROAD: { name: 'заграница', talk: 'чужая страна' },
+  ARMY: { name: 'действующая армия', talk: 'фронт, начальство' },
 };
 
 // Control timelines per region: [[from, power], ...], sorted.
@@ -49,7 +49,7 @@ export const CONTROL = {
   volga: [[1906, 'RE'], [1917.17, 'RR'], [1917.9, 'RSFSR'], [1922.96, 'USSR'], [1991.95, 'RF']],
   siberia: [[1906, 'RE'], [1917.17, 'RR'], [1918.0, 'RSFSR'], [1918.45, 'WHITE'], [1920.0, 'RSFSR'],
     [1922.96, 'USSR'], [1991.95, 'RF']],
-  front: [[1914.58, 'ARMY'], [1918.2, 'ARMY']],
+  front: [[1914.55, 'ARMY'], [1918.2, 'ARMY']],
   abroad: [[1906, 'ABROAD']],
 };
 
@@ -68,7 +68,7 @@ export const PLACES = {
   'volga.colony': { region: 'volga', name: 'колония на Волге' },
   'moscow.city': { region: 'moscow', name: 'Москва' },
   'siberia.village': { region: 'siberia', name: 'переселенческий посёлок в Сибири' },
-  'front.ww1': { region: 'front', name: 'фронт', from: 1914.58, to: 1918.2 },
+  'front.ww1': { region: 'front', name: 'фронт', from: 1914.55, to: 1918.2 },
   'abroad.usa': { region: 'abroad', name: 'Америка' },
 };
 
@@ -112,6 +112,10 @@ export function eraAt(t) {
 export const CRISES = [
   { id: 'typhus1918', cause: 'epidemic', regions: ['ryazan', 'spb', 'moscow', 'kiev', 'poltava', 'volga', 'siberia'],
     from: 1918.5, to: 1922.5, pYear: 0.12, npcMult: 3 },
+  { id: 'cholera1908', cause: 'cholera', regions: ['spb', 'kiev', 'volga', 'poltava'], from: 1908.6, to: 1910.9, pYear: 0.04, npcMult: 1.5 },
+  { id: 'war1914', cause: 'battle', regions: ['front'], from: 1914.6, to: 1917.9, pYear: 0.45, npcMult: 6 },
+  { id: 'flu1918', cause: 'flu', regions: ['ryazan', 'spb', 'moscow', 'kiev', 'poltava', 'volga', 'siberia', 'lutsk', 'riga', 'livonia', 'warsaw', 'lodz', 'abroad'],
+    from: 1918.65, to: 1919.3, pYear: 0.12, npcMult: 2 },
   { id: 'famine1921', cause: 'famine', regions: ['volga'], from: 1921.5, to: 1922.75, pYear: 0.7, npcMult: 8 },
   { id: 'famine1921u', cause: 'famine', regions: ['poltava'], from: 1921.8, to: 1922.6, pYear: 0.25, npcMult: 3 },
   { id: 'famine1932', cause: 'famine', regions: ['poltava'], from: 1932.75, to: 1933.6, pYear: 0.85, npcMult: 10 },

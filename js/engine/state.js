@@ -34,11 +34,16 @@ function uniqueName(S, eth, sex, surname) {
   return nameFor(S.rng, eth, sex, surname);
 }
 
+export function addPerson(S, rel, sex, born, extra = {}) {
+  return npc(S, rel, sex, born, extra);
+}
+
 function npc(S, rel, sex, born, extra = {}) {
   const id = `${rel}${Object.keys(S.people).length}`;
   const eth = extra.ethnicity || S.origin.ethnicity;
   const p = {
-    id, rel, sex, born, ...uniqueName(S, eth, sex, extra.surname || S.surname),
+    id, rel, sex, born,
+    ...uniqueName(S, eth, sex, extra.surname || (extra.stranger ? pick(S.rng, NAMES[eth].sur) : S.surname)),
     alive: true, died: null, cause: null, place: S.origin.place,
     knows: [], attitude: rel === 'father' || rel === 'mother' ? 1 : 0, flags: {},
   };
@@ -93,6 +98,7 @@ export function createLife(seed, locks = {}) {
     flags: {},
     // engine bookkeeping
     done: {}, pending: [], trail: [], news: [], log: [], lastT: START_T,
+    inbox: [], known: [], knownDeaths: {},
   };
   makeFamily(S);
   return S;

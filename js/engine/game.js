@@ -9,10 +9,11 @@
 
 import { EVENTS, eligible, bindRoles } from './events.js';
 import { checkState, checkWrites, snapshot, prevOf } from './invariants.js';
-import { InvariantError, ageAt, region, die, npcDie, fullName } from './state.js';
+import { InvariantError, ageAt, region, die, npcDie } from './state.js';
 import { chance, next, weighted } from './rng.js';
+import { queueNews, queueDeath, flushInbox } from './knowledge.js';
 import {
-  eraAt, CRISES, END_T, PLACES, baseMortality, controlAt, POWERS,
+  eraAt, CRISES, END_T, PLACES, baseMortality, controlAt, POWERS, placeExistsAt,
 } from '../data/world.js';
 
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август',
@@ -45,7 +46,8 @@ function choiceView(S, ev, B) {
     .filter(c => !c.when || c.when(S, B))
     .map(c => {
       const r = c.req ? c.req(S, B) : true;
-      return { id: c.id, text: c.text, enabled: r === true, reason: r === true ? null : (r || 'недоступно') };
+      const text = typeof c.text === 'function' ? c.text(S, B) : c.text;
+      return { id: c.id, text, enabled: r === true, reason: r === true ? null : (r || 'недоступно') };
     });
 }
 
@@ -54,6 +56,10 @@ export function render(S) {
   const ev = EVENTS[id];
   const choices = choiceView(S, ev, B);
   if (!choices.some(c => c.enabled)) throw new InvariantError(`${id}: тупик — нет доступных вариантов`);
+  // In a crisis the player always has a real choice: never a single button.
+  if (ev.kind === 'crisis' && choices.filter(c => c.enabled).length < 2) {
+    throw new InvariantError(`${id}: в кризисе меньше двух доступных вариантов`);
+  }
   const news = S.news.splice(0);
   return {
     id, kind: ev.kind, title: typeof ev.title === 'function' ? ev.title(S, B) : ev.title,
@@ -123,6 +129,8 @@ export function advance(S) {
   // NPCs: simplified background tick
   for (const p of Object.values(S.people)) {
     if (!p.alive) continue;
+    // a place that ceased to exist (the front in 1918) sends its people home
+    if (!placeExistsAt(p.place, S.t)) p.place = S.origin.place;
     const reg = PLACES[p.place]?.region;
     const mult = CRISES.filter(c => c.regions.includes(reg) && t1 > c.from && t0 < c.to)
       .reduce((m, c) => Math.max(m, c.npcMult), 1);
@@ -130,7 +138,7 @@ export function advance(S) {
     if (chance(S.rng, 1 - Math.pow(1 - Math.min(q, 0.95), dt))) {
       npcDie(S, p.id, mult > 1 ? 'crisis' : 'natural');
       p.died = t0 + next(S.rng) * dt;
-      S.news.push({ t: p.died, text: `${fullName(p)} ${p.sex === 'f' ? 'умерла' : 'умер'}.`, person: p.id });
+      queueDeath(S, p);
     }
   }
 
@@ -145,6 +153,9 @@ export function advance(S) {
     const overlap = Math.min(t1, c.to) - Math.max(t0, c.from);
     if (chance(S.rng, 1 - Math.pow(1 - c.pYear, overlap))) S.pending.push({ cause: c.cause, crisis: c.id });
   }
+
+  queueNews(S, t0, t1);
+  flushInbox(S);
 
   checkState(S, prev);
   S.lastT = S.t;

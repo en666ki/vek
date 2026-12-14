@@ -4,6 +4,7 @@ import { FIELDS, LABELS } from './data/origins.js';
 import { optionsFor } from './engine/origin.js';
 import { createLife, fullName, ageAt } from './engine/state.js';
 import { nextScene, choose, fmtDate } from './engine/game.js';
+import { panelHTML } from './panel.js';
 
 const app = document.getElementById('app');
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -90,27 +91,34 @@ function introScreen() {
 }
 
 // ---------------------------------------------------------------- scenes
+const paras = t => String(t).split(/\n\s*\n/).map(x => `<p>${esc(x.trim())}</p>`).join('');
+
+function layout(story) {
+  app.innerHTML = `<div class="layout"><section class="story">${story}</section><aside class="panel">${panelHTML(S)}</aside></div>`;
+}
+
 function sceneScreen() {
   const sc = nextScene(S);
   save();
   if (sc.end) return endScreen();
-  const news = sc.news.length ? `<p class="news">${sc.news.map(n => `${fmtDate(n.t)}: ${esc(n.text)}`).join('<br>')}</p>` : '';
-  app.innerHTML = `
-    <div class="head"><span>${sc.date} · ${years(sc.age)}</span><span>${esc(sc.place)}${sc.power ? ' · ' + esc(sc.power) : ''}</span></div>
+  const news = sc.news.length ? `<div class="news">${sc.news.map(n =>
+    `<p><span class="when">${fmtDate(n.t)}${n.src ? ' · ' + esc(n.src) : ''}.</span> ${esc(n.text)}</p>`).join('')}</div>` : '';
+  layout(`
+    <div class="head"><span>${sc.date}</span><span>${esc(sc.place)}</span></div>
     ${news}
     <h2>${esc(sc.title)}</h2>
-    <p>${esc(sc.text)}</p>
+    ${paras(sc.text)}
     <div class="choices">${sc.choices.map(c => `
       <button data-c="${c.id}" ${c.enabled ? '' : 'disabled'}>${esc(c.text)}${c.reason ? `<span class="why">${esc(c.reason)}</span>` : ''}</button>`).join('')}
     </div>
-    ${DEBUG ? `<div class="dbg">${sc.id} · ${sc.kind}</div>` : ''}`;
+    ${DEBUG ? `<div class="dbg">${sc.id} · ${sc.kind}</div>` : ''}`);
   app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => resultScreen(choose(S, b.dataset.c)));
 }
 
 function resultScreen(res) {
   save();
   if (!res.text) return sceneScreen();
-  app.innerHTML = `<p class="result">${esc(res.text)}</p><div class="row"><button id="next">Дальше</button></div>`;
+  layout(`<div class="result">${paras(res.text)}</div><div class="row"><button id="next">Дальше</button></div>`);
   app.querySelector('#next').onclick = sceneScreen;
 }
 

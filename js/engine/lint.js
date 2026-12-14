@@ -5,12 +5,13 @@
 import { PLACES, CRISES, START_T, END_T, placeExistsAt, CONTROL } from '../data/world.js';
 import { FIELDS, LABELS, NAMES, PLACE_W } from '../data/origins.js';
 import { allOrigins } from './origin.js';
-import { placeMatches, ageWindow } from './events.js';
+import { placeMatches, ageWindow, needSpec } from './events.js';
+import { NEWS } from '../data/news.js';
 import { ENGINE_CAUSES } from './game.js';
 
 const STATE_KEYS = new Set(['alive', 'death', 'place', 'abroad', 'health', 'wealth', 'edu', 'skills',
   'faith', 'party', 'service', 'record', 'roles', 'anketa', 'people', 'patrons', 'flags', 'origin']);
-const RELS = new Set(['father', 'mother', 'sibling', 'spouse', 'child', 'friend', 'boss', 'neighbour']);
+const RELS = new Set(['father', 'mother', 'sibling', 'spouse', 'child', 'friend', 'beloved', 'boss', 'neighbour']);
 
 const src = f => (typeof f === 'function' ? f.toString() : '');
 
@@ -64,7 +65,7 @@ export function lint(EVENTS) {
       }
     }
     for (const r of ev.regionIs || []) if (!CONTROL[r]) E(id, `regionIs: нет региона ${r}`);
-    for (const r of ev.needs) if (!RELS.has(r)) E(id, `needs: неизвестная роль ${r}`);
+    for (const n of ev.needs) if (!RELS.has(needSpec(n).rel)) E(id, `needs: неизвестная роль ${needSpec(n).rel}`);
     for (const w of ev.writes) {
       if (!STATE_KEYS.has(w.split('.')[0])) E(id, `writes: неизвестное поле ${w}`);
       if (w.startsWith('origin')) E(id, 'writes: происхождение не меняется');
@@ -91,6 +92,16 @@ export function lint(EVENTS) {
     if (!Object.values(EVENTS).some(e => e.kind === 'crisis' && e.cause === c)) errors.push(`нет кризисного события для причины ${c}`);
   }
   for (const c of CRISES) for (const r of c.regions) if (!CONTROL[r]) errors.push(`кризис ${c.id}: нет региона ${r}`);
+
+  // news
+  const nids = new Set();
+  for (const n of NEWS) {
+    if (nids.has(n.id)) errors.push(`весть ${n.id} повторяется`);
+    nids.add(n.id);
+    if (!n.paper && !n.talk) errors.push(`весть ${n.id} без текста`);
+    if (n.t < START_T || n.t > END_T) errors.push(`весть ${n.id} вне жизни героя`);
+    for (const w of n.where || []) if (!Object.keys(PLACES).some(p => placeMatches(w, p))) errors.push(`весть ${n.id}: нет мест под ${w}`);
+  }
 
   // origins
   for (const p of Object.keys(PLACE_W)) if (!PLACES[p]) errors.push(`место рождения ${p} не описано в PLACES`);
