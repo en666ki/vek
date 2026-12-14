@@ -1,11 +1,11 @@
-/* Engine-stage styling: readable, plain. Real design comes with content. */
+/* Plain, readable, paper-like. */
 :root {
   --paper: #f4efe4; --ink: #2a2622; --muted: #7a7166; --line: #d8cfbf; --accent: #7a2e22;
   font-family: Georgia, 'Times New Roman', serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); }
-main { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; line-height: 1.55; font-size: 18px; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 80px; line-height: 1.55; font-size: 18px; }
 h1 { font-weight: normal; letter-spacing: .04em; margin: 0 0 4px; }
 h2 { font-weight: normal; margin: 24px 0 8px; }
 .sub { color: var(--muted); font-size: 15px; }
@@ -19,11 +19,78 @@ button:disabled { color: var(--muted); cursor: not-allowed; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .card { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
 .head { display: flex; justify-content: space-between; color: var(--muted); font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.news { color: var(--muted); font-style: italic; font-size: 16px; margin: 12px 0 0; }
 .choices { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
 .why { display: block; font-size: 14px; color: var(--muted); font-style: italic; }
-.result { white-space: pre-line; margin-top: 16px; }
+.result { margin-top: 16px; }
 .family li.dead { color: var(--muted); }
 .trail li { margin-bottom: 6px; }
 .trail .alt { color: var(--muted); font-size: 15px; }
 .dbg { font-family: monospace; font-size: 12px; color: #a09080; }
+
+/* story + side panel */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; }
+.story { max-width: 700px; }
+.panel { position: sticky; top: 20px; font-size: 15px; line-height: 1.45; border-left: 1px solid var(--line); padding-left: 24px; }
+.pn-name { font-size: 20px; }
+.pn-sub { color: var(--muted); margin-bottom: 12px; }
+.panel dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 0 8px; }
+.panel dt { color: var(--muted); }
+.panel dd { margin: 0; }
+.panel h3 { font-weight: normal; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 16px 0 6px; }
+.panel ul { list-style: none; margin: 0; padding: 0; }
+.pn-people li { margin-bottom: 2px; }
+.pn-people .rel { color: var(--muted); }
+.pn-people li.dead { color: var(--muted); font-style: italic; }
+.pn-news li { margin-bottom: 10px; }
+.when { display: block; color: var(--muted); font-size: 13px; }
+.news { border-left: 2px solid var(--line); padding-left: 12px; margin-top: 12px; color: #4f483f; font-size: 16px; }
+.news .when { display: inline; }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  .panel { position: static; border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; }
+}
+
+/* birth */
+.lead { max-width: 640px; margin: 20px 0; }
+button.primary { border-color: var(--accent); color: var(--accent); }
+details.pick { margin-top: 28px; }
+details.pick summary { cursor: pointer; color: var(--muted); font-size: 15px; }
+.intro { margin: 16px 0 24px; }
+
+/* the flowing life */
+.flowbar { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 15px;
+  border-bottom: 1px solid var(--line); padding: 6px 0; margin-top: 16px; position: sticky; top: 0; background: var(--paper); z-index: 1; }
+#clock { font-size: 17px; color: var(--ink); }
+.ctl { display: flex; gap: 6px; }
+button.mini { font-size: 13px; padding: 3px 8px; }
+.feed { list-style: none; margin: 12px 0 0; padding: 0; }
+.feed li { margin: 0 0 12px; animation: appear .6s ease-out; }
+.feed .fn { color: #5a5248; font-size: 16px; border-left: 2px solid var(--line); padding-left: 10px; }
+.feed .fd { color: var(--accent); }
+.feed .fp { font-weight: 600; }
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.scene { margin-top: 24px; border-top: 2px solid var(--ink); padding-top: 8px; animation: appear .6s ease-out; }
+.result { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.result .chosen { font-style: italic; color: var(--muted); margin: 8px 0 0; }
+
+/* birth */
+.lead { max-width: 640px; margin: 20px 0; }
+button.primary { border-color: var(--accent); color: var(--accent); }
+details.pick { margin-top: 28px; }
+details.pick summary { cursor: pointer; color: var(--muted); font-size: 15px; }
+.intro { margin: 16px 0 24px; }
+
+/* the flowing life */
+.flowbar { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 15px;
+  border-bottom: 1px solid var(--line); padding: 6px 0; margin-top: 16px; position: sticky; top: 0; background: var(--paper); z-index: 1; }
+#clock { font-size: 17px; color: var(--ink); }
+.ctl { display: flex; gap: 6px; }
+button.mini { font-size: 13px; padding: 3px 8px; }
+.feed { list-style: none; margin: 12px 0 0; padding: 0; }
+.feed li { margin: 0 0 12px; animation: appear .6s ease-out; }
+.feed .fn { color: #5a5248; font-size: 16px; border-left: 2px solid var(--line); padding-left: 10px; }
+.feed .fd { color: var(--accent); }
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.scene { margin-top: 24px; border-top: 2px solid var(--ink); padding-top: 8px; animation: appear .6s ease-out; }
+.result { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.result .chosen { font-style: italic; color: var(--muted); margin: 8px 0 0; }

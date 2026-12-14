@@ -34,11 +34,16 @@ function uniqueName(S, eth, sex, surname) {
   return nameFor(S.rng, eth, sex, surname);
 }
 
+export function addPerson(S, rel, sex, born, extra = {}) {
+  return npc(S, rel, sex, born, extra);
+}
+
 function npc(S, rel, sex, born, extra = {}) {
   const id = `${rel}${Object.keys(S.people).length}`;
   const eth = extra.ethnicity || S.origin.ethnicity;
   const p = {
-    id, rel, sex, born, ...uniqueName(S, eth, sex, extra.surname || S.surname),
+    id, rel, sex, born,
+    ...uniqueName(S, eth, sex, extra.surname || (extra.stranger ? pick(S.rng, NAMES[eth].sur) : S.surname)),
     alive: true, died: null, cause: null, place: S.origin.place,
     knows: [], attitude: rel === 'father' || rel === 'mother' ? 1 : 0, flags: {},
   };
@@ -92,7 +97,8 @@ export function createLife(seed, locks = {}) {
     people: {}, patrons: [],
     flags: {},
     // engine bookkeeping
-    done: {}, pending: [], trail: [], news: [], log: [], lastT: START_T,
+    done: {}, pending: [], trail: [], log: [], lastT: START_T,
+    inbox: [], known: [], knownDeaths: {}, feed: [], momentLast: {}, lastDecisionT: START_T,
   };
   makeFamily(S);
   return S;
@@ -144,6 +150,20 @@ export function moveTo(S, place) {
   S.place = place;
 }
 
+// ---- Armies the hero may serve in ------------------------------------------------
+// `white` marks those a Soviet questionnaire asks about; `ends` — when the army ceased to
+// exist and any open service in it closes on its own.
+export const ARMIES = {
+  RIA: { name: 'Русская императорская армия', ends: 1918.2 },
+  BLW: { name: 'Балтийский ландесвер', ends: 1920.0 },
+  RKKA: { name: 'Рабоче-крестьянская Красная армия' },
+  WHITE_S: { name: 'Вооружённые силы Юга России', white: true, ends: 1920.9 },
+  WHITE_E: { name: 'Сибирская армия, войска Колчака', white: true, ends: 1920.1 },
+  UNR: { name: 'армия УНР', ends: 1920.9 },
+  PL: { name: 'Войско Польское' },
+  LV: { name: 'Латвийская армия' },
+};
+
 // ---- Anketa: what the state knows vs the truth -----------------------------------
 
 // Truth for each anketa field, derived from the real biography.
@@ -152,7 +172,7 @@ export const TRUTH = {
     peasant: 'peasant', cossack: 'peasant', meshchane: 'meshchane', merchant: 'merchant',
     clergy: 'clergy', noble: 'noble', honorary: 'merchant',
   })[S.origin.estate],
-  whiteService: S => S.service.some(s => s.army === 'white'),
+  whiteService: S => S.service.some(s => ARMIES[s.army]?.white),
   relativesAbroad: S => Object.values(S.people).some(p => p.alive && PLACES[p.place]?.region === 'abroad'),
 };
 

@@ -184,5 +184,28 @@
 - [Новая газета: польская операция](https://novayagazeta.ru/amp/articles/2017/08/25/73590-dadite-50-polyakov-poluchite-kvartiry), [IPN: The Polish Operation](https://eng.ipn.gov.pl/en/digital-resources/articles/7150,The-Polish-Operation.html), [NKVD national operations](https://www.wikipedia.com/wiki/NKVD_national_operations)
 - [Трудармия (gedenkbuch.rusdeutsch.ru)](https://gedenkbuch.rusdeutsch.ru/upload/files/Issledovania/032.pdf), [NKVD labor columns](https://en.wikipedia.org/wiki/NKVD_labor_columns)
 
-Раунд 2 (перед контентом соответствующих эпох): таблицы переписи 1897 по всем регионам, оптация 1921,
+### Раунд 2 (14.XII.2026, перед 1917–1922)
+
+| # | Вопрос | Итог | Статус |
+| --- | --- | --- | --- |
+| 8 | Фастовский погром | 23–26.IX.1919, терские казаки Добрармии; 1000–1500 убитых (Будницкий: 1300–1500 из 10 тыс. евреев), сожжены почти все еврейские дома | ✅ |
+| 9 | Полтава, 1918 | красные (Муравьёв) 19–20.I.1918; вход немцев и УНР весной — не подтверждён | ⚠️ |
+| 10 | Немцы Поволжья, 1921 | восстание против развёрстки март–апрель 1921; голод 1921–22; помощь ARA и меннонитов | ✅ |
+| 11 | Рижский мир | 18.III.1921, ратифицирован 14–15.IV.1921; ст. 6 — оптация; срок — не найден | ⚠️ |
+| 12 | Луцк, 1920 | даты красной власти не найдены | ❌ |
+
+Источники раунда 2:
+- [Fastov massacre](https://en.wikipedia.org/wiki/Fastov_massacre), [Yad Vashem: Fastov](https://collections.yadvashem.org/en/untold-stories/community/14622273), [Veidlinger, Pogroms 1919–1921](https://daviscenter.fas.harvard.edu/sites/default/files/files/2021-05/Pogroms%2C%20Genocide%2C%20and%20Migration%20Crises%20in%201919-1921%20Ukraine%20-%20Jeffrey%20Veidlinger%20%2811152017%29.pdf)
+- [Occupation of Poltava by the Bolsheviks (1918–1919)](https://en.wikipedia.org/wiki/Occupation_of_Poltava_by_the_Bolsheviks_(1918%E2%80%931919))
+- [Королев: подавление выступления в Области немцев Поволжья, 1921](https://imo.sgu.ru/system/files_force/text-pdf/2025/09/istoriya_2025_3-389-396.pdf?download=1), [Евсеев: меннонитские колонии и помощь](https://old-imo.sgu.ru/system/files_force/evseev_n.o_0.pdf?download=1)
+- [Рижский мирный договор (БРЭ)](https://bigenc.ru/c/rizhskii-mirnyi-dogovor-1921-629b04), [Treaty of Riga](https://en.wikipedia.org/wiki/Peace_of_Riga), [Боровская: оптация 1921–1923](https://elib.bsu.by/bitstream/123456789/297468/2/Journal2023_1_Borovskaya.pdf)
+
+Проверить в раунде 3 по тому, что вошло в тексты 1917–1922 (⚠️ — опора по общим источникам, без
+архивной ссылки): призыв Временного сибирского правительства летом 1918 года — родившиеся в
+1898–1899 годах ⚠️; Исколат и охрана Кремля латышскими стрелками в 1918 году ✅; мятеж левых эсеров
+6–7.VII.1918 и роль латышских полков ✅; лагерь в Яблонне для солдат-евреев, август 1920 года ✅;
+Бермондт под Ригой, октябрь–ноябрь 1919 года ✅; восстание немецких колоний на Волге весной 1921 года ⚠️;
+продналог с марта 1921 года ✅; изъятие церковных ценностей, весна 1922 года ✅.
+
+Раунд 3 (перед контентом соответствующих эпох): таблицы переписи 1897 по всем регионам, оптация 1921,
 немецкая и латышская операции, мобилизация 1941–42 по возрастам, депортации 1940–41 и 1949.

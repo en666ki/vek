@@ -5,17 +5,18 @@
 import { PLACES, CRISES, START_T, END_T, placeExistsAt, CONTROL } from '../data/world.js';
 import { FIELDS, LABELS, NAMES, PLACE_W } from '../data/origins.js';
 import { allOrigins } from './origin.js';
-import { placeMatches, ageWindow } from './events.js';
+import { placeMatches, ageWindow, needSpec } from './events.js';
+import { NEWS } from '../data/news.js';
 import { ENGINE_CAUSES } from './game.js';
 
 const STATE_KEYS = new Set(['alive', 'death', 'place', 'abroad', 'health', 'wealth', 'edu', 'skills',
   'faith', 'party', 'service', 'record', 'roles', 'anketa', 'people', 'patrons', 'flags', 'origin']);
-const RELS = new Set(['father', 'mother', 'sibling', 'spouse', 'child', 'friend', 'boss', 'neighbour']);
+const RELS = new Set(['father', 'mother', 'sibling', 'spouse', 'child', 'friend', 'beloved', 'boss', 'neighbour']);
 
 const src = f => (typeof f === 'function' ? f.toString() : '');
 
 function fnSources(ev) {
-  const parts = [src(ev.who), src(ev.text), src(ev.title)];
+  const parts = [src(ev.who), src(ev.text), src(ev.title), src(ev.fx), src(ev.weight)];
   for (const c of ev.choices || []) {
     parts.push(src(c.when), src(c.req), src(c.fx), src(c.result), src(c.log));
     if (c.roll) for (const b of [c.roll.good, c.roll.bad]) if (b) parts.push(src(b.fx), src(b.text));
@@ -36,9 +37,11 @@ export function lint(EVENTS) {
 
   for (const ev of Object.values(EVENTS)) {
     const id = ev.id;
-    if (!ev.title) E(id, 'нет заголовка');
+    const moment = ev.kind === 'moment';
+    if (!ev.title && !moment) E(id, 'нет заголовка');
     if (!ev.text) E(id, 'нет текста');
-    if (!ev.choices?.length) E(id, 'нет вариантов');
+    if (!moment && !ev.choices?.length) E(id, 'нет вариантов');
+    if (moment && ev.choices?.length) E(id, 'у мимолётного события не бывает вариантов');
     const cids = new Set();
     for (const c of ev.choices || []) {
       if (cids.has(c.id)) E(id, `вариант ${c.id} повторяется`);
@@ -46,6 +49,9 @@ export function lint(EVENTS) {
       if (!c.text) E(id, `вариант ${c.id} без текста`);
       if (c.roll && (!c.roll.good || !c.roll.bad || c.roll.p == null)) E(id, `вариант ${c.id}: бросок без good/bad/p`);
       if (c.goto && !EVENTS[c.goto]) E(id, `вариант ${c.id}: goto на несуществующее событие ${c.goto}`);
+      // a choice always shows what came of it: no silent jumps
+      if (!c.result && !c.goto && !(c.roll && c.roll.good?.text && c.roll.bad?.text)) E(id, `вариант ${c.id}: нет текста последствий`);
+      if (c.result && c.roll) E(id, `вариант ${c.id}: и result, и бросок — текст последствий должен быть один`);
     }
 
     if (ev.when) {
@@ -64,7 +70,7 @@ export function lint(EVENTS) {
       }
     }
     for (const r of ev.regionIs || []) if (!CONTROL[r]) E(id, `regionIs: нет региона ${r}`);
-    for (const r of ev.needs) if (!RELS.has(r)) E(id, `needs: неизвестная роль ${r}`);
+    for (const n of ev.needs) if (!RELS.has(needSpec(n).rel)) E(id, `needs: неизвестная роль ${needSpec(n).rel}`);
     for (const w of ev.writes) {
       if (!STATE_KEYS.has(w.split('.')[0])) E(id, `writes: неизвестное поле ${w}`);
       if (w.startsWith('origin')) E(id, 'writes: происхождение не меняется');
@@ -75,6 +81,13 @@ export function lint(EVENTS) {
     }
 
     const s = fnSources(ev);
+    // Т5: names are only ever in the nominative — no preposition right before a name
+    const declined = s.match(/(?:^|[\s«(])(за|от|к|у|с|со|о|об|про|для|без|до|из|по|при|над|под|перед|через)\s+\$\{[^}]*\.first\}/i);
+    if (declined) E(id, `имя после предлога «${declined[1]}» — движок не склоняет имена (CONTENT.md, Т5)`);
+    // Т7: holidays and seasonal work happen in their month
+    if (moment && !ev.month && /Пасх|Рождеств|Пейсах|Лиго|страд|Крещени|Иванов день/.test(s + (typeof ev.text === 'string' ? ev.text : ''))) {
+      E(id, 'сезонное мимолётное событие без month (CONTENT.md, Т7)');
+    }
     for (const f of flagWrites(s)) {
       written.add(f);
       if (!ev.writes.some(w => w === 'flags.*' || w === `flags.${f}`)) E(id, `пишет флаг ${f}, но не объявил его в writes`);
@@ -91,6 +104,16 @@ export function lint(EVENTS) {
     if (!Object.values(EVENTS).some(e => e.kind === 'crisis' && e.cause === c)) errors.push(`нет кризисного события для причины ${c}`);
   }
   for (const c of CRISES) for (const r of c.regions) if (!CONTROL[r]) errors.push(`кризис ${c.id}: нет региона ${r}`);
+
+  // news
+  const nids = new Set();
+  for (const n of NEWS) {
+    if (nids.has(n.id)) errors.push(`весть ${n.id} повторяется`);
+    nids.add(n.id);
+    if (!n.paper && !n.talk) errors.push(`весть ${n.id} без текста`);
+    if (n.t < START_T || n.t > END_T) errors.push(`весть ${n.id} вне жизни героя`);
+    for (const w of n.where || []) if (!Object.keys(PLACES).some(p => placeMatches(w, p))) errors.push(`весть ${n.id}: нет мест под ${w}`);
+  }
 
   // origins
   for (const p of Object.keys(PLACE_W)) if (!PLACES[p]) errors.push(`место рождения ${p} не описано в PLACES`);

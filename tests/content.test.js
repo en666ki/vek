@@ -11,10 +11,10 @@ test('lint has no errors', () => {
   assert.deepEqual(errors, []);
 });
 
-test('Monte Carlo: 600 lives, no invariant errors, every event and choice reachable', () => {
-  const st = simulate({ n: 600 });
+test('Monte Carlo: 3000 lives, no invariant errors, every event and choice reachable', () => {
+  const st = simulate({ n: 3000 });
   assert.deepEqual(st.errors, []);
-  assert.equal(st.lives, 600);
+  assert.equal(st.lives, 3000);
   assert.deepEqual(st.unseenEvents, []);
   assert.deepEqual(st.unseenChoices, []);
 });
@@ -41,7 +41,58 @@ test('locked origins reach their own key events (Ryazan peasant boy meets Stolyp
   assert.ok(st.evSeen['draft.1917'] > 0);
 });
 
-test('Warsaw is under German occupation in February 1917: no imperial draft there', () => {
-  const st = simulate({ n: 200, locks: { place: 'warsaw.city', sex: 'm' } });
-  assert.equal(st.evSeen['draft.1917'] ?? 0, 0);
+test('Warsaw is under German occupation in February 1917: only those who fled east are drafted', () => {
+  let stayed = 0, fled = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const { S } = liveOne(seed, 'random', { place: 'warsaw.city', sex: 'm' });
+    const drafted = S.trail.some(x => x.ev === 'draft.1917');
+    if (S.flags.stayedUnderOccupation) { stayed++; assert.ok(!drafted, `seed ${seed}: drafted under German occupation`); }
+    if (drafted) { fled++; assert.ok(S.flags.refugee, `seed ${seed}: drafted without having fled`); }
+  }
+  assert.ok(stayed > 0 && fled > 0, `stayed ${stayed}, fled ${fled}`);
+});
+
+test('volunteers of 1914 come home from the front before it disappears', () => {
+  const st = simulate({ n: 600, locks: { sex: 'm' }, strategies: ['first'] });
+  assert.deepEqual(st.errors, []);
+  assert.ok(st.evSeen['front.1917'] > 0, 'some volunteer survives to 1917');
+});
+
+test('time flows: lives are full of moments, and before 1923 no stretch of silence is long', () => {
+  const st = simulate({ n: 800 });
+  const sorted = [...st.gaps].sort((a, b) => a - b);
+  const p90 = sorted[Math.floor(sorted.length * 0.9)];
+  assert.ok(p90 <= 2.5, `90% of lives have no pause longer than 2.5 years before 1923, got ${p90}`);
+  assert.ok(st.moments.reduce((a, b) => a + b, 0) / st.moments.length >= 15);
+});
+
+test('a hero can marry and have children, and they show up as people', () => {
+  let married = 0, children = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const { S } = liveOne(seed, 'first');
+    const ppl = Object.values(S.people);
+    if (ppl.some(p => p.rel === 'spouse')) married++;
+    children += ppl.filter(p => p.rel === 'child').length;
+  }
+  assert.ok(married > 60, `married: ${married}`);
+  assert.ok(children > married, `children: ${children}`);
+});
+
+// Т1, CONTENT.md §4.5: at the front only what belongs to the front — no family photos, no fairs.
+test('at the front only front events happen', () => {
+  const st = simulate({ n: 1500 });
+  const wrong = [...st.atFront].filter(id => {
+    const ev = EVENTS[id];
+    return !(ev.where || []).includes('front.ww1') && ev.kind !== 'crisis' && !ev.atFront;
+  });
+  assert.deepEqual(wrong, []);
+});
+
+// CONTENT.md §2.3: the readthrough heroes live whole lives without a single error
+import { READTHROUGH } from './readthrough-heroes.js';
+test('readthrough heroes: 60 lives each, no errors', () => {
+  for (const locks of READTHROUGH) {
+    const st = simulate({ n: 60, locks });
+    assert.deepEqual(st.errors, [], JSON.stringify(locks));
+  }
 });
