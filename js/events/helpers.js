@@ -1,5 +1,5 @@
 // Small predicates and word forms shared by event files.
-import { controlAt, POWERS, PLACES } from '../data/world.js';
+import { controlAt, POWERS, PLACES, cutOff as cutOffNow } from '../data/world.js';
 import { region, ageAt } from '../engine/state.js';
 
 export const kindOf = S => S.place.split('.')[1];
@@ -87,3 +87,17 @@ export const Elder = (S, c = 0) => { const w = elder(S, c); return w[0].toUpperC
 // estates that do not run errands or work for wages as children
 export const gentry = S => ['noble', 'merchant', 'honorary'].includes(S.origin.estate);
 export const hasWorkshop = S => ['craftsman', 'shopkeeper', 'trader'].includes(S.origin.family);
+
+// ---- 1917–1922 ------------------------------------------------------------------------
+export const openService = S => S.service.find(s => s.to == null) || null;
+export const addRole = (S, ev, role) => { S.roles.push({ ev, role, t: S.t }); };
+export const hasRole = (S, role) => S.roles.some(r => r.role === role);
+// Where the hero's family is, if a hero can get there now: the parents' place, else the
+// birth place — unless a front line or a border lies between (letters do not pass either).
+export function homeOf(S) {
+  const parent = Object.values(S.people).find(p => p.alive && ['mother', 'father', 'spouse'].includes(p.rel)
+    && !/^(front|abroad)/.test(p.place));
+  const home = parent ? parent.place : S.origin.place;
+  const from = /^(front|abroad)/.test(S.place) ? 'moscow' : PLACES[S.place].region;
+  return cutOffNow(PLACES[home].region, from, S.t) ? null : home;
+}

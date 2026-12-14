@@ -76,7 +76,9 @@ export function queueNews(S, t0, t1) {
 // A relative died: when and how does the hero find out?
 export function queueDeath(S, p) {
   const sameRegion = PLACES[p.place]?.region === region(S);
-  const verb = p.sex === 'f' ? 'умерла' : 'умер';
+  // killed, not died: in a pogrom, in battle, by a firing squad
+  const violent = ['pogrom', 'battle', 'terror'].includes(p.cause);
+  const verb = violent ? (p.sex === 'f' ? 'погибла' : 'погиб') : p.sex === 'f' ? 'умерла' : 'умер';
   const f = p.sex === 'f';
   const rel = { father: 'Отец', mother: 'Мать', sibling: f ? 'Сестра' : 'Брат', spouse: f ? 'Жена' : 'Муж',
     child: f ? 'Дочь' : 'Сын', beloved: '', friend: f ? 'Подруга' : 'Товарищ' }[p.rel] || '';

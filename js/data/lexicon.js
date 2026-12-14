@@ -46,6 +46,8 @@ export const VOICE = [
   { re: /лапт/i, ok: S => ['russian', 'belarusian', 'ukrainian'].includes(eth(S)), why: 'лапти — русская, белорусская, украинская деревня' },
   { re: w('синагог|хедер|меламед|\\bешив|раввин|бар-мицв|машгиах|Талмуд|\\bТор[аеуы]\\e|шадхен|субботн'), ok: S => conf(S) === 'judaism', why: 'еврейские слова' },
   { re: w('\\bсвечк'), ok: S => conf(S) !== 'judaism', why: 'свечка в церкви — у христиан' },
+  // a funeral service is sung by an Orthodox or Catholic priest; Jews and Lutherans bury otherwise
+  { re: w('отпел|отпева'), ok: S => ['orthodox', 'oldbeliever', 'catholic'].includes(conf(S)), why: 'отпевание — православное и католическое' },
   { re: /Закон Божий/i, ok: S => conf(S) !== 'judaism', why: 'Закон Божий — у христиан' },
   // village life
   { re: w('\\bсен(и|ях|ей)\\e|сеновал|посиделк'), ok: village, why: 'сени, сеновал, посиделки — село' },

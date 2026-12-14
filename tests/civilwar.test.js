@@ -9,6 +9,7 @@ import { createLife, ARMIES } from '../js/engine/state.js';
 import { EVENTS } from '../js/engine/events.js';
 import { voiceErrors } from '../js/engine/voice.js';
 import { queueDeath } from '../js/engine/knowledge.js';
+import { liveOne } from '../js/engine/sim.js';
 
 const homeOf = reg => Object.keys(PLACES).filter(p => PLACES[p].region === reg && !p.startsWith('front') && !p.startsWith('abroad'));
 
@@ -63,10 +64,23 @@ test('the old army closes on its own in spring 1918; every army has a name', () 
   assert.ok(ARMIES.WHITE_S.white && ARMIES.WHITE_E.white && !ARMIES.RKKA.white);
 });
 
-// Gates for the 1917–1922 content (CONTENT.md §6.5, rules 4 and 5): they fail until the
-// events are written, and turn into ordinary tests then.
-test('coverage: every milieu gets at least two decisions in 1918–1922', { todo: 'контент 1917–1922 не написан' }, () => {});
-test('pace: no pause longer than 2.5 years in 1918–1923', { todo: 'контент 1917–1922 не написан' }, () => {});
+// Gate for the 1917–1922 content (CONTENT.md §6.5, rule 4): every milieu — birth place and
+// sex — gets its own decisions in these years, not just crises. Pace (rule 5) is checked
+// in content.test.js, with GAP_UNTIL at 1923.
+test('coverage: in every milieu nine heroes of ten make at least two decisions in 1918–1922', () => {
+  const groups = {};
+  for (let seed = 1; seed <= 1800; seed++) {
+    const { S } = liveOne(seed, ['random', 'first', 'last'][seed % 3]);
+    if (S.death.t < 1922.9) continue;
+    const n = S.trail.filter(x => x.t >= 1918 && x.t < 1923 && EVENTS[x.ev].kind !== 'crisis').length;
+    (groups[`${S.origin.place}/${S.origin.sex}`] ||= []).push(n);
+  }
+  for (const [k, a] of Object.entries(groups)) {
+    if (a.length < 20) continue;
+    a.sort((x, y) => x - y);
+    assert.ok(a[Math.floor(a.length * 0.1)] >= 2, `${k}: p10 = ${a[Math.floor(a.length * 0.1)]}`);
+  }
+});
 
 test('the same change of power told twice reads differently the second time (Т11)', async () => {
   const { powerChangeText } = await import('../js/data/power-change.js');

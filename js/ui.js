@@ -4,6 +4,7 @@
 // news and deaths of that step appear in the feed. The player stops when a decision is
 // due; after the choice its consequence is shown and time runs again.
 
+import { CAUSES } from './data/causes.js';
 import './content.js';
 import { FIELDS, LABELS } from './data/origins.js';
 import { optionsFor } from './engine/origin.js';
@@ -200,8 +201,6 @@ function finish() {
 }
 
 // ---------------------------------------------------------------- end
-const CAUSES = { illness: 'болезнь', oldage: 'старость', typhus: 'сыпной тиф', famine: 'голод', cholera: 'холера',
-  flu: 'испанка', battle: 'гибель в бою' };
 
 function familyList() {
   const REL = { father: ['отец'], mother: ['мать'], spouse: ['муж', 'жена'], child: ['сын', 'дочь'], sibling: ['брат', 'сестра'] };

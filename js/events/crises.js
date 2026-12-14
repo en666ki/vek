@@ -6,6 +6,8 @@ import { EV } from '../engine/events.js';
 import { die, setFlag, addPerson, learns, ageAt, has } from '../engine/state.js';
 
 const village = S => /\.(village|colony)$/.test(S.place);
+// in an army there is no home to lie in and no doctor to pay: the infirmary and the baggage train
+const army = S => /^front\./.test(S.place);
 // zemstvo hospitals: CONTENT.md Т4
 const zemstvoHere = S => S.t < 1918 && (['ryazan.village', 'poltava.village', 'volga.colony'].includes(S.place) || (S.place === 'lutsk.village' && S.t >= 1911.5));
 const faithWord = S => ({ orthodox: 'батюшку', oldbeliever: 'начётчика', judaism: 'раввина', catholic: S.origin.ethnicity === 'polish' ? 'ксёндза' : 'патера', lutheran: 'пастора' })[S.origin.confession];
@@ -21,13 +23,13 @@ const deadly = (p, cause, deathText, okText = 'Выжили. Сил стало �
 // prayer and home remedies.
 function careChoices(cause, base, deathText) {
   return [
-    { id: 'doctor', text: 'Звать доктора, отдать последние деньги', req: S => S.wealth >= 1 || 'денег на доктора нет',
+    { id: 'doctor', text: 'Звать доктора, отдать последние деньги', when: S => !army(S), req: S => S.wealth >= 1 || 'денег на доктора нет',
       fx: S => { S.wealth -= 1; }, roll: deadly(base * 0.55, cause, deathText) },
-    { id: 'hospital', text: S => (zemstvoHere(S) ? 'Везти в земскую больницу' : village(S) ? 'Везти в больницу в город' : 'В больницу'),
+    { id: 'hospital', text: S => (army(S) ? 'Проситься в лазарет' : zemstvoHere(S) ? 'Везти в земскую больницу' : village(S) ? 'Везти в больницу в город' : 'В больницу'),
       roll: deadly(base * 0.75, cause, deathText, 'Фельдшер ругался, что поздно привезли, но выходили.') },
     { id: 'pray', text: S => `Звать ${faithWord(S)}, молиться`,
       fx: S => { S.faith = Math.min(3, S.faith + 1); }, roll: deadly(base, cause, deathText, 'Отмолили. Так говорят.') },
-    { id: 'home', text: 'Отлёживаться дома, травами', roll: deadly(base, cause, deathText) },
+    { id: 'home', text: S => (army(S) ? 'Отлёживаться в обозе' : 'Отлёживаться дома, травами'), roll: deadly(base, cause, deathText) },
   ];
 }
 
@@ -112,7 +114,7 @@ EV('crisis.typhus', {
   text: 'Сыпной тиф. Вошь на воротнике — и через неделю бред. Бараки переполнены, на вокзалах лежат вповалку.',
   choices: [
     { id: 'barrack', text: 'В тифозный барак', roll: deadly(0.22, 'typhus', 'Умерли в бараке на третьей неделе.') },
-    { id: 'home', text: 'Отлёживаться дома', roll: deadly(0.32, 'typhus', 'Умерли от сыпного тифа.') },
+    { id: 'home', text: S => (army(S) ? 'Ехать дальше с эшелоном, в теплушке' : 'Отлёживаться дома'), roll: deadly(0.32, 'typhus', 'Умерли от сыпного тифа.') },
     { id: 'burn', text: 'Сжечь одежду, обрить голову — и не ложиться', req: S => S.health >= 3 || 'нет сил держаться на ногах',
       roll: deadly(0.18, 'typhus', 'Тиф догнал через месяц.', 'Обошлось. Вы сами не верите.') },
   ],
@@ -166,3 +168,50 @@ EV('crisis.battle', {
   ],
 });
 
+
+// -------------------------------------------------------------- the civil war
+// A battle in any army of 1918–1921. Surrender may mean a bullet or a new army: men went over
+// to the other side by whole companies.
+// Whom an army faces depends on the year: the Red Army fought the Czechs and the Volga Whites
+// in 1918, Kolchak and Denikin in 1919, the Poles and Wrangel in 1920.
+function enemyOf(S, a) {
+  if (a !== 'RKKA') return { army: 'RKKA', word: 'красные' };
+  if (S.t < 1918.95) return { army: 'WHITE_E', word: 'чехи и белые' };
+  if (S.t < 1920.0) return /^(siberia|volga)/.test(S.origin.place) ? { army: 'WHITE_E', word: 'колчаковцы' } : { army: 'WHITE_S', word: 'добровольцы' };
+  // a text may be rendered twice: the choice of front is drawn from the date, not the RNG
+  if (S.t >= 1920.3 && S.t < 1920.75 && Math.floor(S.t * 365) % 2 === 0) return { army: 'PL', word: 'поляки' };
+  return { army: 'WHITE_S', word: 'врангелевцы' };
+}
+
+EV('crisis.civilbattle', {
+  kind: 'crisis', cause: 'civilbattle',
+  title: 'Бой',
+  reads: ['service', 'flags.*'], writes: ['alive', 'death', 'health', 'service', 'roles', 'flags.*', 'place'],
+  text: S => {
+    const a = S.service.find(s => s.to == null)?.army;
+    return `${has(S, 'civilVeteran') ? 'Опять бой.' : 'Первый бой этой войны.'} С той стороны — ${enemyOf(S, a).word}. Патронов по обойме на человека, пушка одна на полк. Свои и чужие одеты одинаково — отличают по лентам и погонам.`;
+  },
+  choices: [
+    { id: 'attack', text: 'Подняться в атаку вместе со всеми',
+      roll: { p: 0.16,
+        good: { fx: S => { setFlag(S, 'civilVeteran'); S.health = Math.max(1, S.health - 1); }, text: 'Выбили их из села. Через три дня отдали обратно.' },
+        bad: { fx: S => die(S, 'battle', 'Убиты в атаке. Где похоронены — не знает никто.'), text: 'Убиты в атаке.' } } },
+    { id: 'down', text: 'Залечь и переждать',
+      roll: { p: 0.1,
+        good: { fx: S => setFlag(S, 'civilVeteran'), text: 'Отлежались в овраге до темноты. Половина роты разбежалась.' },
+        bad: { fx: S => die(S, 'battle', 'Пулемёт нашёл вас в овраге.'), text: 'Пулемёт нашёл вас в овраге.' } } },
+    // after the Whites are gone, a Red soldier has nobody to go over to
+    // a Jew taken by the Whites or the Poles was not offered a place in their ranks
+    { id: 'surrender', text: 'Поднять руки', when: S => !(S.service.find(x => x.to == null)?.army === 'RKKA' && (S.t >= 1920.75 || S.origin.confession === 'judaism')),
+      roll: { p: 0.3,
+        good: { fx: S => {
+          const s = S.service.find(x => x.to == null);
+          const other = enemyOf(S, s.army).army;
+          s.to = S.t;
+          S.service.push({ army: other, from: S.t + 0.01, to: null });
+          S.roles.push({ ev: 'crisis.civilbattle', role: 'switchedSides', t: S.t });
+          setFlag(S, 'switchedSides');
+        }, text: 'Пленных построили. Офицеров отвели в сторону. Остальным сказали: «Кто с нами — шаг вперёд». Вы шагнули.' },
+        bad: { fx: S => die(S, 'terror', 'Пленных в тот день не брали.'), text: 'Пленных в тот день не брали.' } } },
+  ],
+});

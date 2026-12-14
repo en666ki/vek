@@ -155,6 +155,7 @@ export function moveTo(S, place) {
 // exist and any open service in it closes on its own.
 export const ARMIES = {
   RIA: { name: 'Русская императорская армия', ends: 1918.2 },
+  BLW: { name: 'Балтийский ландесвер', ends: 1920.0 },
   RKKA: { name: 'Рабоче-крестьянская Красная армия' },
   WHITE_S: { name: 'Вооружённые силы Юга России', white: true, ends: 1920.9 },
   WHITE_E: { name: 'Сибирская армия, войска Колчака', white: true, ends: 1920.1 },

@@ -13,7 +13,7 @@ export const STRATEGIES = {
 };
 
 // Content is measured for pauses only up to this date (later eras are still thin).
-export const GAP_UNTIL = 1918;
+export const GAP_UNTIL = 1923;
 
 export function liveOne(seed, strategy = 'random', locks = {}) {
   const S = createLife(seed, locks);

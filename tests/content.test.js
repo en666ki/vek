@@ -58,11 +58,11 @@ test('volunteers of 1914 come home from the front before it disappears', () => {
   assert.ok(st.evSeen['front.1917'] > 0, 'some volunteer survives to 1917');
 });
 
-test('time flows: lives are full of moments, and before 1918 no stretch of silence is long', () => {
+test('time flows: lives are full of moments, and before 1923 no stretch of silence is long', () => {
   const st = simulate({ n: 800 });
   const sorted = [...st.gaps].sort((a, b) => a - b);
   const p90 = sorted[Math.floor(sorted.length * 0.9)];
-  assert.ok(p90 <= 2.5, `90% of lives have no pause longer than 2.5 years before 1918, got ${p90}`);
+  assert.ok(p90 <= 2.5, `90% of lives have no pause longer than 2.5 years before 1923, got ${p90}`);
   assert.ok(st.moments.reduce((a, b) => a + b, 0) / st.moments.length >= 15);
 });
 

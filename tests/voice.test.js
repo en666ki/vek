@@ -73,6 +73,12 @@ test('voice: village words stay in the village; a candle is Christian (Т3)', ()
   assert.equal(voiceErrors(hero({ place: 'warsaw.city', ethnicity: 'jewish' }), 'поставила свечку').length, 1);
 });
 
+test('voice: only an Orthodox or Catholic home sings a funeral service (front.1917)', () => {
+  assert.equal(voiceErrors(hero({ place: 'kiev.shtetl', ethnicity: 'jewish' }), 'Дома вас уже отпели.').length, 1);
+  assert.equal(voiceErrors(hero({ place: 'livonia.village', confession: 'lutheran' }), 'Дома вас уже отпели.').length, 1);
+  assert.deepEqual(voiceErrors(hero({ place: 'ryazan.village', ethnicity: 'russian' }), 'Дома вас уже отпели.'), []);
+});
+
 test('voice: a parent bound to the event by role may be spoken of from afar (Т2)', () => {
   const S = hero({ place: 'ryazan.village', estate: 'peasant' });
   const mother = Object.values(S.people).find(p => p.rel === 'mother');

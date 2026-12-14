@@ -209,6 +209,9 @@ function nextKeyStart(S, t0, t1) {
   for (const e of Object.values(EVENTS)) {
     if (e.kind !== 'key' || S.done[e.id] || !e.when) continue;
     if (e.when.from > t0 && e.when.from < best) best = e.when.from;
+    // an event may name its own date for this hero (the end of the hero's army)
+    const at = e.at?.(S);
+    if (at > t0 && at < best) best = at;
   }
   return best;
 }

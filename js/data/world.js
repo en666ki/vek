@@ -143,6 +143,9 @@ export const CRISES = [
     from: 1918.5, to: 1922.5, pYear: 0.12, npcMult: 3 },
   { id: 'cholera1908', cause: 'cholera', regions: ['spb', 'kiev', 'volga', 'poltava'], from: 1908.6, to: 1910.9, pYear: 0.04, npcMult: 1.5 },
   { id: 'war1914', cause: 'battle', regions: ['front'], from: 1914.6, to: 1917.9, pYear: 0.45, npcMult: 6 },
+  // the civil war: battles and typhus in the armies of every side
+  { id: 'civilwar', cause: 'civilbattle', regions: ['civilfront'], from: 1918.3, to: 1921.2, pYear: 0.35, npcMult: 5 },
+  { id: 'armytyphus', cause: 'epidemic', regions: ['civilfront'], from: 1918.6, to: 1921.3, pYear: 0.2, npcMult: 3 },
   { id: 'flu1918', cause: 'flu', regions: ['ryazan', 'spb', 'moscow', 'kiev', 'poltava', 'volga', 'siberia', 'lutsk', 'riga', 'livonia', 'warsaw', 'lodz', 'abroad'],
     from: 1918.65, to: 1919.3, pYear: 0.12, npcMult: 2 },
   { id: 'famine1921', cause: 'famine', regions: ['volga'], from: 1921.5, to: 1922.75, pYear: 0.7, npcMult: 8 },

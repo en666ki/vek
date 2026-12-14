@@ -662,7 +662,7 @@ EV('front.1917', {
       },
       result: S => (S.place === 'moscow.city' && S.origin.place !== 'moscow.city'
         ? 'Домой не попасть — там немцы. Эшелон довёз до Москвы.'
-        : 'Три недели на крыше вагона. Дома вас уже отпели.'),
+        : `Три недели на крыше вагона. ${['orthodox', 'oldbeliever', 'catholic'].includes(S.origin.confession) ? 'Дома вас уже отпели.' : 'Дома вас уже не ждали: писем не было с лета.'}`),
       log: 'Демобилизовался в конце 1917' },
     { id: 'city', text: 'Остаться в Москве: дома делать нечего',
       fx: S => { S.service.at(-1).to = S.t; moveTo(S, 'moscow.city'); setFlag(S, 'demobilized'); },
