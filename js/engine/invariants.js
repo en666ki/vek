@@ -6,7 +6,7 @@ import { placeExistsAt } from '../data/world.js';
 
 // Engine-owned fields: events may not change these, the engine changes them freely.
 const ENGINE = new Set(['rng', 'done', 'pending', 'trail', 'log', 'lastT', 't', 'v', 'seed', 'scene', 'poolTried',
-  'inbox', 'known', 'knownDeaths', 'feed', 'momentLast', 'lastDecisionT']);
+  'inbox', 'known', 'knownDeaths', 'feed', 'journal', 'momentLast', 'lastDecisionT']);
 const FROZEN = new Set(['origin', 'birth', 'surname', 'hero']);
 
 // Flat view of the state for write tracking: path -> JSON string.
@@ -67,12 +67,16 @@ export function checkState(S, prev) {
   if (S.alive && !placeExistsAt(S.place, S.t)) err(`место ${S.place} не существует в ${S.t.toFixed(2)}`);
   if (ageAt(S) < 8) err('герою меньше 8 лет');
 
+  for (const [field, min, max] of [['wealth', 0, 4], ['health', 1, 5], ['faith', 0, 3]]) {
+    if (!Number.isInteger(S[field]) || S[field] < min || S[field] > max) err('out of range: ' + field);
+  }
   for (const p of Object.values(S.people)) {
     if (!p.alive && p.died == null) err(`${p.id} мёртв без даты смерти`);
     if (p.alive && p.died != null) err(`${p.id} жив, но у него есть дата смерти`);
     if (p.alive && S.t - p.born > 110) err(`${p.id} живёт больше 110 лет`);
     if (prev?.people?.[p.id] && !prev.people[p.id].alive && p.alive) err(`${p.id} воскрес`);
   }
+  if (S.flags.bag && (S.flags.bag.length > 2 || new Set(S.flags.bag).size !== S.flags.bag.length)) err('invalid luggage');
   const spouses = Object.values(S.people).filter(p => p.rel === 'spouse' && p.alive && !p.flags.divorced);
   if (spouses.length > 1) err('у героя больше одного супруга');
 

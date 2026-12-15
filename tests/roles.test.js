@@ -62,9 +62,10 @@ test('roles stay with their people: riflemen are Latvians, no Jew joins the Whit
     for (let seed = 1; seed <= n; seed++) {
       const { S } = liveOne(seed, STRATS[seed % 3], locks);
       for (const r of S.roles) {
+        if (r.ev === 'file.1937' && r.role === 'grave' && !S.flags.sovService && !S.flags.ledger && !S.flags.backing) bad.push(seed+': no standing to give official testimony');
         if (r.role === 'latStrelok' && S.origin.ethnicity !== 'latvian') bad.push(`${seed}: ${S.origin.ethnicity} latStrelok`);
         if (['whiteVolunteer', 'crimeaEvac'].includes(r.role) && S.origin.confession === 'judaism') bad.push(`${seed}: Jew ${r.role}`);
-        if (r.role === 'grave' && S.origin.confession === 'judaism') bad.push(`${seed}: Jew grave`);
+        if (r.ev === 'shtetl.pogrom.1919' && r.role === 'grave' && S.origin.confession === 'judaism') bad.push(`${seed}: Jew grave`);
       }
     }
   }

@@ -27,7 +27,7 @@ M('m.land.decree', {
 });
 
 M('m.calendar', {
-  once: true, month: 1.4, when: { from: 1918.0, to: 1918.25 }, who: S => soviet(S) && !/^front/.test(S.place),
+  once: true, month: 1.4, when: { from: 1918.0, to: 1918.45 }, who: S => soviet(S) && !/^front/.test(S.place),
   text: 'После тридцать первого января сразу четырнадцатое февраля: новый стиль. Старики по-прежнему считают по-старому, и праздники у них на две недели позже.',
 });
 

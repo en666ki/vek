@@ -6,3 +6,6 @@ import './events/e1918.js';
 import './events/life.js';
 import './events/moments.js';
 import './events/m1918.js';
+import './events/adult.js';
+import './events/war.js';
+import './events/later.js';

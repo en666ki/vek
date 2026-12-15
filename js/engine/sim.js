@@ -12,7 +12,7 @@ export const STRATEGIES = {
   last: (r, sc) => sc.choices.filter(c => c.enabled).at(-1).id,
 };
 
-// Content is measured for pauses only up to this date (later eras are still thin).
+// Preserve the early pacing benchmark. tools/audit-life.js measures the later decision gaps.
 export const GAP_UNTIL = 1923;
 
 export function liveOne(seed, strategy = 'random', locks = {}) {
@@ -44,7 +44,7 @@ const ERA_BINS = [[1906, 1914], [1914, 1923], [1923, 1941], [1941, 1946], [1946,
 export function simulate({ n = 1000, seed0 = 1, strategies = Object.keys(STRATEGIES), locks = {} } = {}) {
   const st = {
     lives: 0, errors: [], decisions: [], moments: [], gaps: [], atFront: new Set(), deathAges: [], causes: {},
-    evSeen: {}, choiceSeen: {}, groups: {},
+    evSeen: {}, choiceSeen: {}, examples: {}, groups: {},
   };
   for (let i = 0; i < n; i++) {
     const strategy = strategies[i % strategies.length];
@@ -68,6 +68,9 @@ export function simulate({ n = 1000, seed0 = 1, strategies = Object.keys(STRATEG
     st.causes[S.death.cause] = (st.causes[S.death.cause] || 0) + 1;
     for (const x of S.trail) {
       st.evSeen[x.ev] = (st.evSeen[x.ev] || 0) + 1;
+      for (const o of x.options) if (o.enabled) {
+        st.examples[x.ev+'/'+o.id] ??= { seed, strategy, index:S.trail.indexOf(x) };
+      }
       const k = `${x.ev}/${x.chosen}`;
       st.choiceSeen[k] = (st.choiceSeen[k] || 0) + 1;
     }

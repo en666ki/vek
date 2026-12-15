@@ -9,7 +9,8 @@ import { lint } from '../js/engine/lint.js';
 
 beforeEach(() => clearEvents());
 
-const once = (def) => EV('fx', { kind: 'key', when: { from: 1906.5, to: 1907 }, title: 't', text: 't', ...def });
+const once = (def) => EV('fx', { kind: 'key', when: { from: 1906.5, to: 1907 }, title: 't', text: 't', ...def,
+  choices: [...def.choices, { id: 'b', text: 'b', req: def.choices[0].req }] });
 
 function play(choiceId = 'a') {
   const S = createLife(1);

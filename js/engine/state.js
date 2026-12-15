@@ -44,7 +44,7 @@ function npc(S, rel, sex, born, extra = {}) {
   const p = {
     id, rel, sex, born,
     ...uniqueName(S, eth, sex, extra.surname || (extra.stranger ? pick(S.rng, NAMES[eth].sur) : S.surname)),
-    alive: true, died: null, cause: null, place: S.origin.place,
+    alive: true, died: null, cause: null, place: S.place,
     knows: [], attitude: rel === 'father' || rel === 'mother' ? 1 : 0, flags: {},
   };
   S.people[id] = p;
@@ -57,10 +57,10 @@ function makeFamily(S) {
   const o = S.origin;
   const r = S.rng;
   npc(S, 'father', 'm', BIRTH_YEAR - int(r, 24, 38));
-  npc(S, 'mother', 'f', BIRTH_YEAR - int(r, 19, 32));
+  const mother = npc(S, 'mother', 'f', BIRTH_YEAR - int(r, 19, 32));
   const [lo, hi] = birthsRange(o);
   const births = int(r, lo, hi);
-  const heroIdx = int(r, 0, Math.min(births - 1, 5));
+  const heroIdx = int(r, 0, Math.min(births - 1, 5, Math.floor((BIRTH_YEAR - mother.born - 17) / 2)));
   const firstBirth = BIRTH_YEAR - heroIdx * 2 - int(r, 0, 1);
   const imr = infantMortality(o) / 1000;
   for (let i = 0; i < births; i++) {
@@ -148,6 +148,7 @@ export const has = (S, f) => !!S.flags[f];
 export function moveTo(S, place) {
   if (!PLACES[place]) throw new InvariantError(`нет места ${place}`);
   S.place = place;
+  S.abroad = PLACES[place].region === 'abroad';
 }
 
 // ---- Armies the hero may serve in ------------------------------------------------
