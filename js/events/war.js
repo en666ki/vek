@@ -10,23 +10,44 @@ const occupied = S => powerHere(S)==='DE_OCC';
 const germanVolga = S => region(S)==='volga' && S.origin.ethnicity==='german';
 const localKin = S => Object.values(S.people).filter(p => p.alive && p.place===S.place &&
   ['mother','father','spouse','child','sibling'].includes(p.rel));
+const escort = S => localKin(S).find(p=>p.rel!=='child' && S.t-p.born>=18);
+const children = S => localKin(S).filter(p=>p.rel==='child' && S.t-p.born<16);
 export function relocate(S, place, kin=localKin(S)) {
   for (const p of kin) p.place=place;
   moveTo(S,place);
 }
 export const luggage = {papers:'Папка документов',food:'Хлеб и сухари',tools:'Рабочие инструменты',photos:'Семейные снимки'};
-export const packed = (S,k) => S.flags.bag?.includes(k);
-const ready = S => S.skills.includes('medicine') || hasRole(S,'nurse') || has(S,'nurse');
-const packDate = S => poland(S) ? 1939.67 : 1941.473;
+export const packed = (S,k) => S.flags.bag?.includes(k) && !(k==='food' && (S.flags.sentFood || S.flags.fledPoland));
+const ready = S => has(S,'clinic') || trained(S);
+const trained = S => S.skills.includes('medicine') || hasRole(S,'nurse') || has(S,'nurse');
+const departure = S => ({
+  moscow:1941.78,spb:1941.52,poltava:1941.62,kiev:1941.57,ryazan:1941.74,
+  siberia:1941.74,volga:1941.61,
+})[region(S)] ?? 1941.475;
+const packDate = S => poland(S) ? 1939.67 : germanVolga(S) ? 1941.69 : departure(S);
+const mayPack = S => !S.abroad && !has(S,'exile') && !has(S,'evacuated') &&
+  region(S)!=='siberia' && (poland(S) || soviet(S)) && !S.service.some(x=>x.to==null);
+export const purposes = {
+  papers:'Подтвердить личность и место работы при устройстве на новом месте',
+  food:'Сохранить силы, если в дороге не будет еды',
+  tools:'Чинить вещи и зарабатывать в пути или в тылу',
+  photos:'Узнать прежний дом по снимку, когда начнут искать пропавших',
+};
+function packingText(S) {
+  if (germanVolga(S)) return 'В селе объявили о выселении. Сроку дали до утра. Везти в руках придётся всё, вплоть до смены белья.';
+  if (poland(S)) return 'Началась война. К восточной дороге тянутся люди. Часть соседей останется в подвале, но узлы собирают все.';
+  if (region(S)==='ryazan') return 'Для сопровождения эвакуированных детей набирают взрослых. Уехать можно уже сегодня. Собираться потом будет некогда.';
+  if (region(S)==='spb') return 'В Ленинграде записывают на эвакуацию. Места в поезде ещё нет. Сказали, что повестку могут принести за час до отправки.';
+  return 'На станции составляют списки на выезд в тыл. Придётся выбирать между домом и дорогой. Соседи уже поставили узлы у порога.';
+}
 for (const slot of ['first','second']) {
-  key('bag.'+slot,1939.67,1941.48,{
-    at:packDate,who:S=>S.t>=packDate(S) && (slot==='first' ? !S.flags.bag : S.flags.bag?.length===1),
-    title:slot==='first'?'Один чемодан':'Второе отделение',
+  key('bag.'+slot,1939.67,1941.84,{
+    at:packDate,who:S=>mayPack(S) && S.t>=packDate(S) && (slot==='first' ? !S.flags.bag : S.flags.bag?.length===1),
+    title:slot==='first'?'Что унести с собой':'Последнее место',
     writes:['flags.*'],
-    text:S=>slot==='first' ? (poland(S)?'На рассвете бомбили Польшу. ':S.abroad?'Из России передают о немецком вторжении. ':'По радио объявили о нападении Германии. ')+
-      'У дверей ставят вещи на случай срочного отъезда. Замок на чемодане разошёлся. Стянули ремнём. Во что бы то ни стало надо уместиться в два отделения. Что положить на дно?'
-      :'Внизу уже лежит свёрток. '+luggage[S.flags.bag[0]]+'. Осталось место ещё для одной вещи. Снаружи стучат в раму: «Вы там скоро?»',
-    choices:Object.entries(luggage).map(([id,text])=>({id,text,when:S=>!packed(S,id),
+    text:S=>slot==='first' ? packingText(S)+' В старенький чемодан войдут только две вещи. Что положите первым?'
+      :'В чемодане уже есть '+luggage[S.flags.bag[0]].toLowerCase()+'. Сверху остаётся место для одного свёртка. Что ещё возьмёте?',
+    choices:Object.entries(luggage).map(([id,label])=>({id,text:label+' · '+purposes[id],when:S=>!packed(S,id),
       fx:S=>setFlag(S,'bag',[...(S.flags.bag||[]),id]),
       result:{papers:'Метрики, справки, свидетельства. Папку завернули в клеёнку.',food:'Хлеб нарезали тонко. Крошки с доски ссыпали в тот же мешок.',tools:'Самое тяжёлое осталось на столе. Мелкий инструмент лёг в рукав старой рубашки.',photos:'Сняли со стены рамку. Карточки выскользнули одна за другой. На обороте — даты карандашом.'}[id],
     })),
@@ -38,8 +59,8 @@ key('poland.1939',1939.675,1939.70,{
   text:S=>(region(S)==='lodz'?'Из Лодзи на восток тянутся подводы. ':'Из Варшавы уходят целыми дворами. ')+
     'На вокзале под ногами хрустит стекло. Знакомые идут к восточной границе. До неё ещё надо добраться. Ключ в руке нагрелся, как монета.',
   choices:[
-    {id:'flee',text:'Уходить вместе с домашними',fx:S=>{relocate(S,'lutsk.town');earn(S,-1);setFlag(S,'fledPoland');if(!packed(S,'food'))rest(S,-1);},
-      result:S=>(packed(S,'food')?'Последний сухарь разделили у переправы. ':'Последние два дня шли голодными. ')+'До Луцка добрались с обозом. Спать устроились на полу у знакомых знакомых.'},
+    {id:'flee',text:'Уходить вместе с домашними',fx:S=>{relocate(S,'lutsk.town');earn(S,-1);if(!packed(S,'food'))rest(S,-1);setFlag(S,'fledPoland');},
+      result:S=>(S.flags.bag?.includes('food')?'Последний сухарь разделили у переправы. ':'Последние два дня шли голодными. ')+'До Луцка добрались с обозом. Спать устроились на полу у знакомых знакомых.'},
     {id:'stay',text:'Вернуться домой и открыть подвал для соседей',fx:S=>setFlag(S,'cellar'),
       result:'Ключ повернулся с трудом. Внизу сели в кружок, посреди поставили лампу. Дверь с улицы оставили открытой.'},
   ],
@@ -59,8 +80,9 @@ key('ghetto.1940',1940.33,1941,{
   ],
 });
 
-key('invasion.1941',1941.475,1941.48,{
-  who:S=>soviet(S)&&!germanVolga(S),title:'Гудок',writes:['people.*','flags.*','place','wealth','roles','health'],
+key('invasion.1941',1941.475,1941.84,{
+  at:departure,who:S=>soviet(S)&&S.t>=departure(S)&&!germanVolga(S)&&!has(S,'exile')&&!has(S,'evacuated'),
+  title:S=>region(S)==='siberia'?'Постояльцы':'Гудок',writes:['people.*','flags.*','place','wealth','roles','health'],
   text:S=>{
     if(region(S)==='siberia') return 'Станция принимает составы с запада. На путях стоят станки под брезентом. Люди пока ночуют тут же, под открытым небом. К вам пришли насчёт постоя.';
     if(region(S)==='ryazan') return 'Из города привезли детей с фанерными бирками на шее. На ночлег их уложили в школе. Нужны взрослые в дорогу на восток и здесь, на месте.';
@@ -68,15 +90,31 @@ key('invasion.1941',1941.475,1941.48,{
       (localKin(S).length?'Кто-то из своих уже держит ваше место в очереди.':'Некому постоять за вас. До отправления осталось два часа.');
   },
   choices:[
-    {id:'east',text:S=>region(S)==='siberia'?'Уступить полдома приезжим':'Ехать с эшелоном на восток',
+    {id:'east',text:S=>region(S)==='siberia'?'Уступить полдома приезжим':
+      region(S)==='ryazan'?'Сопровождать детей в Сибирь и взять с собой домашних':localKin(S).length?'Уехать с домашними в Сибирь':'Ехать с эшелоном в Сибирь',
       fx:S=>{
         if(region(S)==='siberia'){setFlag(S,'host');addPerson(S,'friend','f',1901,{stranger:true});return;}
         setFlag(S,'fromTown',S.place);
         relocate(S,'siberia.village');setFlag(S,'evacuated');addRole(S,'invasion.1941','evacuee');
         if(!packed(S,'papers'))earn(S,-1);
+        if(!packed(S,'food'))rest(S,-1);
       },result:S=>has(S,'host')?'За занавеской поселились трое. Утром у вас починили дверь, скрипевшую десять лет.':
-        (packed(S,'papers')?'По справке выдали направление. ':'Пришлось отдать пальто за место на подводе от станции. ')+'В Сибири на всех дали один угол. Адрес написали на внутренней стороне крышки чемодана.'},
-    {id:'stay',text:'Остаться. Помогать на станции',fx:S=>{setFlag(S,'station');rest(S,-1);},
+        (packed(S,'food')?'До первой столовой продержались на сухарях из чемодана. ':'За двое суток без горячего вы обессилели. ')+
+        (packed(S,'papers')?'По справке из чемодана выдали направление. ':'Пришлось отдать пальто за место на подводе от станции. ')+'В Сибири на всех дали один угол. Адрес написали на внутренней стороне крышки чемодана.'},
+    {id:'send',text:S=>'Остаться на работе. В Сибирь поедут '+[escort(S),...children(S)].map(p=>p.first).join(', '),
+      when:S=>['spb','moscow','ryazan'].includes(region(S)) && children(S).length>0 && !!escort(S),
+      fx:S=>{
+        const party=[escort(S),...children(S)];
+        for (const p of party) {p.place='siberia.village';p.flags.away1941=true;}
+        setFlag(S,'sentFamily',party.map(p=>p.id));
+        setFlag(S,'station');
+        if(packed(S,'food'))setFlag(S,'sentFood');
+        else earn(S,-1);
+      },
+      result:S=>S.people[S.flags.sentFamily[0]].first+' у окна вагона. Рядом — '+S.flags.sentFamily.slice(1).map(id=>S.people[id].first).join(', ')+'. '+
+        (has(S,'sentFood')?'Хлеб из чемодана вы передали через форточку. ':'Последние деньги ушли на еду в дорогу. ')+
+        'Вы остались у пустого пути. Теперь в письмах придётся указывать два обратных адреса.'},
+    {id:'stay',text:S=>region(S)==='siberia'?'Помогать на станции, не брать жильцов':'Остаться. Помогать на станции',fx:S=>{setFlag(S,'station');rest(S,-1);},
       result:'Последний вагон проплыл мимо. На скамье осталось детское пальтишко. За ним вернулись только к вечеру.'},
   ],
 });
@@ -85,14 +123,20 @@ key('volga.1941',1941.69,1941.8,{
   who:germanVolga,title:'На сборы',writes:['place','flags.*','roles','people.*','wealth','health'], sets:['exile'],
   text:'Указ о переселении немцев Поволжья читают со ступенек школы. Срока возвращения в нём нет. Список составлен по дворам. У подъехавшей подводы осталось совсем мало места.',
   choices:[
-    {id:'family',text:'Искать своих по спискам, вещи оставить',fx:S=>{earn(S,-1);setFlag(S,'together');deport(S);},
-      result:'Сошлись у одного вагона. Чемодан взяли на колени. До места добрались, когда по утрам уже замерзали лужи.'},
-    {id:'goods',text:'Взять тёплое и запас муки для дороги',fx:S=>{deport(S);rest(S);},
-      result:'В дороге варили затируху в жестянке. На новом месте назначили день явки в комендатуру. Возвращаться на Волгу запретили.'},
+    {id:'family',text:'Ехать с домашними. Оставить всё, кроме чемодана',fx:S=>{earn(S,-1);setFlag(S,'together');deport(S);},
+      result:S=>deportSupplies(S)+'Сошлись у одного вагона. Чемодан взяли на колени. До места добрались, когда по утрам уже замерзали лужи.'},
+    {id:'goods',text:'Уступить место на подводе под муку и идти с домашними пешком',fx:S=>{deport(S);rest(S);setFlag(S,'flour');},
+      result:S=>deportSupplies(S)+'В дороге варили затируху в жестянке. На новом месте назначили день явки в комендатуру. Возвращаться на Волгу запретили.'},
   ],
 });
+function deportSupplies(S) {
+  return (packed(S,'papers')?'По справке из чемодана удалось получить расчёт. ':'')+
+    (packed(S,'food')?'На первые дни хватило своих сухарей. ':'');
+}
 function deport(S) {
   relocate(S,'siberia.village');
+  if(packed(S,'food'))rest(S);
+  if(packed(S,'papers'))earn(S);
   setFlag(S,'exile');addRole(S,'volga.1941','deportee');
 }
 
@@ -126,13 +170,15 @@ key('siege.1942',1942,1942.4,{
   where:['spb.city'],title:'Лёд',
   writes:['flags.*','health','people.*','place','alive','death','roles'],
   text:S=>'На кухне вмерзло в ведро полотенце. До булочной вы шли сорок минут, обратно — два часа. '+(packed(S,'food')?'От тех сухарей осталась горстка крошек в шве мешка. ':'')+
-    'Появилось место в машине через Ладогу. До сборного пункта нужно добраться пешком.',
+    'Объявили запись на выезд через Ладогу. Целые семьи вносят в один список. До сборного пункта нужно добраться пешком.',
   choices:[
     {id:'ice',text:'Собрать силы и ехать через озеро',roll:{p:S=>packed(S,'food')?.12:.23,
-      good:{fx:S=>{setFlag(S,'fromTown',S.place);relocate(S,'siberia.village');setFlag(S,'evacuated');addRole(S,'siege.1942','ladoga');rest(S,-1);},
+      good:{fx:S=>{setFlag(S,'fromTown',S.place);relocate(S,'siberia.village');
+        for(const p of localKin(S))delete p.flags.away1941;
+        setFlag(S,'evacuated');addRole(S,'siege.1942','ladoga');rest(S,-1);},
         text:'На другом берегу дали кружку горячего. Вы так долго держали её обеими руками, что пришлось налить ещё раз.'},
       bad:{fx:S=>die(S,'siege'),text:'До сборного пункта вы не дошли. В списке против фамилии стоит прочерк.'}}},
-    {id:'city',text:'Отдать место и остаться в городе',roll:{p:S=>has(S,'sharedTable')||packed(S,'food')?.23:.39,
+    {id:'city',text:'Отказаться от выезда и остаться в городе',roll:{p:S=>has(S,'sharedTable')||packed(S,'food')?.23:.39,
       good:{fx:S=>{setFlag(S,'blockade');rest(S,-1);},text:'Весной вы впервые услышали из окна трамвай. На подоконник влезли с ногами, чтобы увидеть его.'},
       bad:{fx:S=>die(S,'siege'),text:'Соседи запомнили день, когда у вашей двери осталась нетронутой вода.'}}},
   ],
@@ -157,7 +203,7 @@ key('rear.1942',1942.56,1943,{
     'Нужны люди в госпиталь, в мастерскую и на перевозку раненых с фронта. '+(ready(S)?'Услышав про ваш опыт, старшая сестра сразу подвинула табурет.':'В первую смену обещают показать, что делать.'),
   choices:[
     {id:'shop',text:S=>packed(S,'tools')?'Открыть свой чемодан с инструментом':'Проситься в мастерскую',
-      fx:S=>{setFlag(S,'rearWork');if(packed(S,'tools')||has(S,'workshop'))earn(S);else rest(S,-1);},
+      fx:S=>{setFlag(S,'rearWork');if(packed(S,'tools')||has(S,'workshop')||has(S,'storekeeper'))earn(S);else rest(S,-1);},
       result:S=>packed(S,'tools')?'К вашему чемодану выстроилась очередь. За починку сосед принёс полмешка картошки.':'Работали по две смены. Под верстаком сделали лежанку из стружки.'},
     {id:'ward',text:'Взять ночные дежурства в госпитале',fx:S=>{if(!ready(S))rest(S,-1);setFlag(S,'hospital');addRole(S,'rear.1942','medic');},
       result:S=>ready(S)?'Первое дежурство выдалось тихое. Под утро вам доверили целую палату.':'До рассвета вы носили воду. Отдыхать сели на ступеньку, там и уснули.'},

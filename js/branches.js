@@ -1,6 +1,7 @@
 // A branch is identified by its complete prefix, never merely by date/event.
 // The original seed and fully locked origin consume the same initial RNG draw.
 import { FIELDS } from './data/origins.js';
+import { OriginError } from './engine/origin.js';
 import { createLife } from './engine/state.js';
 import { nextScene, choose } from './engine/game.js';
 
@@ -40,6 +41,8 @@ export function branchOutcomes(life,lives,i,choice) {
 }
 
 export const roles = {
+  cheka:'Канцелярия губернской ЧК',ogpu:'Служба в ОГПУ',nkvd:'Управление НКВД',
+  partyMember:'Приём в ВКП(б)',partyStaff:'Работа в райкоме',
   latStrelok:'Латышские стрелки', leftSRRevolt:'Июль 1918-го в Москве', whiteVolunteer:'Добровольческая армия',
   crimeaEvac:'Эвакуация из Крыма',emigrant:'Эмиграция',nurse:'Сестра милосердия',kombed:'Комитет бедноты',
   partisan:'Партизанское движение',greens:'Зелёные',insurgent:'Восстание против гетмана',insurgentHelper:'Помощь повстанцам',
@@ -54,6 +57,8 @@ export const roles = {
 
 // Objects refer to actual narrative outcomes. Never give a token for violence.
 const objects = {
+  'letter.1925/tell':'Листок из жестяной коробки', 'reception.1930/hear':'Номер прошения',
+  'party.1927/join':'Партийный билет',
   'child.town/papers':'Жестянка с копейками', 'work.1923/shop':'Ключ от мастерской',
   'address.1928/accept':'Записка с адресом', 'land.1930/account':'Книга трудодней',
   'evenings.1935/aid':'Косынка с курсов', 'record.1956/name':'Лист из дела',
@@ -66,4 +71,19 @@ export function keepsakes(S) {
     if(!label || (x.ev==='work.1923' && !x.result?.includes('ключ'))) return [];
     return [{label,i,t:x.t,story:x.result}];
   });
+}
+
+// A starting link shares only the initial draw. Never import game state from a URL.
+export function initialParams(S) {
+  const params=new URLSearchParams({start:String(S.seed)});
+  for(const field of FIELDS) params.set(field,S.origin[field]);
+  return params;
+}
+
+export function fromInitialParams(params) {
+  const seed=params.get('start');
+  if(!seed || !/^\d{1,10}$/.test(seed) || Number(seed)>=2**31)return null;
+  const filters=Object.fromEntries(FIELDS.filter(f=>params.has(f)).map(f=>[f,params.get(f)]));
+  try {return createLife(Number(seed),filters);}
+  catch(err){if(err instanceof OriginError)return null;throw err;}
 }

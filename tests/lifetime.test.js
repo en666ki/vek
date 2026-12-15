@@ -87,7 +87,7 @@ test('a lie, living witnesses and patronage affect the case, even with identical
 });
 
 test('evacuation changes the war a family lives through', () => {
-  const S = atEvent('invasion.1941', {place:'spb.city'});
+  const S = atEvent('invasion.1941', {place:'spb.city'},s=>{s.t=1941.52;});
   const spouse = addPerson(S,'spouse','f',1899);
   const stayed = structuredClone(S);
   choose(S,'east'); choose(stayed,'stay');

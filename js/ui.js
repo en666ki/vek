@@ -10,8 +10,9 @@ import { placeTitle } from './data/world.js';
 import { checkState } from './engine/invariants.js';
 import { panelHTML, years } from './panel.js';
 import { introText } from './intro.js';
-import { luggage } from './events/war.js';
-import { branchAt, distinctLives, branchOutcomes, keepsakes, roles } from './branches.js';
+import { contactCards,markNames } from './contacts.js';
+import { luggage,purposes } from './events/war.js';
+import { initialParams, fromInitialParams, branchAt, distinctLives, branchOutcomes, keepsakes, roles } from './branches.js';
 
 voiceConfig.strict = false;
 const app = document.querySelector('#app');
@@ -102,6 +103,7 @@ function introScreen(){
     (bookmark()?'<p class="hint">Начав эту жизнь, вы замените незавершённое прохождение.</p>':'')+
     (DEBUG?'<small>seed '+S.seed+'</small>':'')+'</article>';
   nav();
+  markNames($('.intro'),S);
   $('#start').onclick=()=>{S.journal=[];live=true;save();lifeScreen();};
   $('#back').onclick=originScreen;
 }
@@ -116,10 +118,35 @@ function outcome(x){
   return '<div class="result"><div class="when">'+fmtDate(x.t)+' · '+esc(x.title)+'</div><div class="chosen">'+esc(c.text)+'</div>'+
     (x.result?paras(x.result):'')+(object?'<div class="found">✧ В шкатулке · '+esc(object.label)+'</div>':'')+'</div>';
 }
+function archiveImages() {
+  const school=S.t>=1908 && S.trail.some(x=>x.ev==='school.1906' && x.chosen==='zemstvo');
+  const station=S.t>=1942.25 && (S.flags.evacuated || S.flags.sentFamily || S.flags.blockade || S.flags.host);
+  const pictures=[];
+  if(school)pictures.push({
+    id:'school',title:'Земская школа',file:'zemstvo-school.jpg',size:[1200,775],
+    alt:'Учительница с пособием перед классом',
+    text:'Урок ведёт Серафима Александровна Мышкина. 1908–1912 годы. Фотограф неизвестен.',
+    link:'https://commons.wikimedia.org/wiki/File:Zemskaya_shkola.jpg',
+  });
+  if(station)pictures.push({
+    id:'station',title:'Эвакуация',file:'finland-station.jpg',size:[908,663],
+    alt:'Люди с вещами у вагона на Финляндском вокзале',
+    text:'Ленинград. Посадка в поезд на Финляндском вокзале. Март 1942 года. Георгий Коновалов, ТАСС.',
+    link:'https://goskatalog.ru/portal/#/collections?id=25341900',
+  });
+  return pictures.map(x=>'<details class="archive-photo" data-photo="'+x.id+'"><summary>Снимок эпохи · '+x.title+'</summary><figure>'+
+    '<img src="assets/'+x.file+'" width="'+x.size[0]+'" height="'+x.size[1]+'" loading="lazy" alt="'+x.alt+'">'+
+    '<figcaption>'+x.text+' <a href="'+x.link+'" target="_blank" rel="noopener noreferrer">Источник снимка</a></figcaption></figure></details>').join('');
+}
 function summary(){
   const items=keepsakes(S);
   const bag=S.flags.bag||[];
-  return (bag.length?'<div class="bag"><h3>Чемодан · '+bag.length+' из 2</h3>'+bag.map(id=>esc(luggage[id])).join(' · ')+'</div>':'')+
+  const contents=bag.map(id=>{
+    const spent=id==='food' && (S.flags.sentFood || S.flags.fledPoland || S.flags.evacuated || S.flags.exile || S.flags.blockade);
+    const note=spent?(S.flags.sentFood?'Передано родным на перроне':'Запас израсходован'):purposes[id];
+    return '<li>'+esc(luggage[id])+'<small>'+esc(note)+'</small></li>';
+  }).join('');
+  return archiveImages()+(bag.length?'<details class="keepsakes bag" '+(S.t<1942?'open':'')+'><summary>Чемодан · '+bag.length+' из 2</summary><ul>'+contents+'</ul></details>':'')+
     (items.length?'<details class="keepsakes"><summary>Шкатулка · '+items.length+'</summary>'+items.map(x=>'<details><summary>'+year(x.t)+' · '+esc(x.label)+'</summary>'+esc(x.story)+'</details>').join('')+'</details>':'');
 }
 function diary(){
@@ -128,24 +155,61 @@ function diary(){
   const wasRunning=live&&!paused&&!S.scene;
   stop();
   dialog.innerHTML='<div class="dialogbar"><h2>Дневник</h2><button class="link" id="close">Закрыть ×</button></div><ol class="feed">'+
-    entries.map(x=>x.chosen?'<li>'+outcome(x)+'</li>':feedItem(x)).join('')+'</ol>';
+    entries.map(x=>x.chosen?'<li>'+outcome(x)+'</li>':feedItem(x)).join('')+'</ol>'+archiveImages();
   $('#close').onclick=()=>dialog.close();
   dialog.onclose=()=>{if(wasRunning)tick();};
+  markNames(dialog,S);
   dialog.showModal();
   dialog.scrollTop=dialog.scrollHeight;
+}
+// Preserve this year's earlier news even across several decisions on the same day.
+// The journal is authoritative on reload, and items are never copied into it twice.
+function yearFeed(last) {
+  return (S.journal||[]).filter((x,i)=>i>=(last?.journalAt??0)||year(x.t)===year(S.t));
+}
+function updateFeed() {
+  const items=yearFeed(S.trail.at(-1));
+  const feed=$('#feed');
+  feed.innerHTML=items.map(feedItem).join('');
+  markNames(feed,S);
+  const expand=$('#more-news');
+  expand.hidden=feed.scrollHeight<=feed.clientHeight+1;
+  // Fit whole entries at the bottom, not the last half of the previous line.
+  if(!expand.hidden){
+    const bounds=feed.lastElementChild.getBoundingClientRect();
+    let height=bounds.height;
+    for(const li of [...feed.children].reverse()){
+      const extent=bounds.bottom-li.getBoundingClientRect().top;
+      if(extent>feed.clientHeight-3)break;
+      height=extent;
+    }
+    feed.style.setProperty('--reading-height',Math.ceil(height+3)+'px');
+  }
+  feed.scrollTop=feed.scrollHeight;
+  expand.onclick=()=>{
+    const full=feed.classList.toggle('full');
+    expand.textContent=full?'Свернуть записи':'Показать все записи · '+items.length;
+    expand.setAttribute('aria-expanded',String(full));
+    feed.scrollTop=full?0:feed.scrollHeight;
+  };
+  expand.textContent='Показать все записи · '+items.length;
 }
 function lifeScreen(){
   stop();paused=false;
   const last=S.trail.at(-1);
-  const previous=(S.journal||[]).slice(last?.journalAt||0);
+  const previous=yearFeed(last);
   app.innerHTML=masthead('Жизнь · '+esc(fullName(S.hero)))+
     '<div class="layout"><section class="story"><div class="flowbar"><span id="clock"></span><span class="ctl">'+
     '<button id="pause" class="mini">Ⅱ Пауза</button><button id="speed" class="mini" aria-label="Скорость">×'+speeds[speed]+'</button>'+
     '<button id="skip" class="mini">До выбора ›</button></span><button class="link" id="journal">Дневник</button></div>'+
     '<div class="ruler"><i></i></div>'+outcome(last)+'<ol class="feed" id="feed">'+previous.map(feedItem).join('')+'</ol>'+
-    '<div id="scene" aria-live="polite"></div></section><aside class="panel"><div id="status"></div><div id="things"></div><div id="panel"></div></aside></div><dialog></dialog>';
+    '<button id="more-news" class="link" aria-expanded="false" hidden></button><div id="scene" aria-live="polite"></div></section><aside class="panel"><div id="status"></div><div id="things"></div><div id="panel"></div></aside></div><dialog></dialog>';
   nav();
+  markNames($('.story'),S);
   $('#journal').onclick=diary;
+  $('#things').addEventListener('click',e=>{
+    if(e.target.closest('summary') && !S.scene && !paused)$('#pause').click();
+  });
   $('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'▶ Дальше':'Ⅱ Пауза';if(paused)stop();else tick();};
   $('#speed').onclick=()=>{speed=(speed+1)%speeds.length;$('#speed').textContent='×'+speeds[speed];};
   $('#skip').onclick=()=>{stop();paused=false;step(true);};
@@ -156,8 +220,12 @@ function refresh(){
   $('#clock').textContent=fmtDate(S.t);
   $('.ruler i').style.width=Math.min(100,(S.t-1898))+'%';
   $('#status').innerHTML='<div class="eyebrow">'+chapter(S.t)+'</div>'+(unavailable?'<small>Автосохранение недоступно</small>':'');
+  const openPhotos=new Set([...app.querySelectorAll('#things [data-photo][open]')].map(n=>n.dataset.photo));
   $('#things').innerHTML=summary();
+  for(const node of app.querySelectorAll('#things [data-photo]'))node.open=openPhotos.has(node.dataset.photo);
   $('#panel').innerHTML=panelHTML(S);
+  markNames($('#panel'),S);
+  markNames($('#things'),S);
 }
 function step(skip=false){
   const items=[];
@@ -169,7 +237,7 @@ function step(skip=false){
   S.journal.push(...items);
   save();
   const feed=$('#feed');
-  if(items.length) feed.insertAdjacentHTML('beforeend',items.map(feedItem).join(''));
+  if(items.length){feed.insertAdjacentHTML('beforeend',items.map(feedItem).join(''));markNames(feed,S);}
   refresh();
   if(r.end){endScreen(true);return;}
   if(r.scene){showScene(r.scene);return;}
@@ -185,7 +253,11 @@ function showScene(sc){
     paras(sc.text)+'<div class="choices">'+sc.choices.map((c,i)=>'<button data-c="'+esc(c.id)+'" '+(c.enabled?'':'disabled')+'><span class="index">'+
       (c.enabled?String(i+1).padStart(2,'0'):'—')+'</span><span>'+esc(c.text)+(c.reason?'<small>'+esc(c.reason)+'</small>':'')+'</span></button>').join('')+'</div>'+
     (DEBUG?'<small class="dbg">'+esc(sc.id)+'</small>':'')+'</article>';
-  if(el.getBoundingClientRect().bottom>innerHeight)el.scrollIntoView({block:'start'});
+  markNames(el,S);
+  $('.story').classList.add('stopped');
+  updateFeed();
+  // Keep the preceding outcome and the last lines of news above the question.
+  if(scrollY>0)top();
   el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>decide(b.dataset.c));
 }
 function decide(id){
@@ -285,11 +357,21 @@ function endScreen(fresh){
     atlas(lives)+'<div class="layout"><section><h2>Дерево решений</h2><p class="hint">Выберите другую ветвь, чтобы прожить жизнь с этой развилки. Пройденные варианты покажут, как сложилась судьба.</p>'+
     '<div class="row"><button id="expand" class="link">Показать все ветви</button><button id="journal" class="link">Дневник</button></div>'+
     '<p id="replay-error" role="status"></p><ol class="tree">'+S.trail.map((x,i)=>treeRow(x,i,lives)).join('')+'</ol></section>'+
-    '<aside class="panel"><button class="primary" id="again">Прожить другую жизнь</button>'+summary()+'<h3>Близкие</h3><ul class="family">'+familyList()+'</ul></aside></div><dialog></dialog>';
+    '<aside class="panel"><button class="primary" id="again">Прожить другую жизнь</button>'+
+    '<p class="hint"><a id="from-birth" href="?'+esc(initialParams(S).toString())+'">Ссылка на ту же судьбу с детства</a><br>Тот же жребий. Все решения заново.</p>'+summary()+'<h3>Близкие</h3><ul class="family">'+familyList()+'</ul></aside></div><dialog></dialog>';
   nav();
+  markNames(app,S);
   mapControls();
   if(fresh)askSave();
   $('#again').onclick=originScreen;
+  $('#from-birth').onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    const birth=fromInitialParams(initialParams(S));
+    if(!birth)return;
+    e.preventDefault();
+    S=birth;
+    introScreen();
+  };
   $('#journal').onclick=diary;
   app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{
     const node=$('#node-'+b.dataset.jump);
@@ -318,4 +400,16 @@ function endScreen(fresh){
     }
   });
 }
-originScreen();
+contactCards(app,()=>S,()=>{
+  const playing=live&&!paused&&!S.scene&&!!timer;
+  if(playing)stop();
+  return playing;
+},()=>{if(live&&!paused&&!S.scene)timer=setTimeout(tick,1200/speeds[speed]);});
+const launch=new URL(location.href);
+S=fromInitialParams(launch.searchParams);
+if(S){
+  launch.searchParams.delete('start');
+  for(const field of FIELDS)launch.searchParams.delete(field);
+  history.replaceState(null,'',launch);
+  introScreen();
+} else originScreen();

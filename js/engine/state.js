@@ -43,6 +43,7 @@ function npc(S, rel, sex, born, extra = {}) {
   const eth = extra.ethnicity || S.origin.ethnicity;
   const p = {
     id, rel, sex, born,
+    met: { t: S.t, place: S.place, ev: S.scene?.ev || null, rel },
     ...uniqueName(S, eth, sex, extra.surname || (extra.stranger ? pick(S.rng, NAMES[eth].sur) : S.surname)),
     alive: true, died: null, cause: null, place: S.place,
     knows: [], attitude: rel === 'father' || rel === 'mother' ? 1 : 0, flags: {},
@@ -92,7 +93,7 @@ export function createLife(seed, locks = {}) {
     hero: nameFor(rng, origin.ethnicity, origin.sex, surname),
     place: origin.place, abroad: false,
     health: 3, wealth: initialWealth(origin), edu: 'none', skills: [], faith: 2,
-    party: null, service: [], record: [], roles: [],
+    party: null, office: null, service: [], record: [], roles: [],
     anketa: { filled: false, lies: [] },
     people: {}, patrons: [],
     flags: {},

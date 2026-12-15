@@ -155,3 +155,31 @@ dialog h2{margin:0;font-size:1.5rem}
 .legend span::before{margin-right:7px}
 .node.current::before{background:var(--accent);border-color:var(--accent)}
 .node.current h3{color:var(--accent)}
+
+/* A decision leaves a readable strip of the journal in place. */
+.stopped #feed:not(.full){max-height:var(--reading-height,clamp(128px,25vh,260px));overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#feed:empty{display:none}
+#feed li:first-child{margin-top:0}
+#feed li:last-child{margin-bottom:3px}
+#more-news{margin:5px 0}
+#more-news[hidden],.ctl[hidden]{display:none}
+.bag small{display:block;font-size:13px;margin:1px 0 8px}
+.bag ul{padding-top:8px}
+[data-person],button.person{
+  color:var(--green);text-decoration:underline dotted;text-underline-offset:.18em;
+  cursor:help;font:inherit;border:0;padding:0;background:transparent;
+}
+button.person{display:inline}
+[data-person]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bio{position:fixed;z-index:10;max-width:min(320px,calc(100vw - 24px));padding:14px 17px;
+  background:var(--paper);border:1px solid var(--line);border-top:2px solid var(--green);
+  box-shadow:0 6px 24px #2e231425;font-size:16px;line-height:1.42;pointer-events:none}
+.bio strong{font-size:19px}
+.bio div{margin-top:6px}
+.bio div:nth-child(2){font:14px/1.35 var(--label);color:var(--muted);margin:2px 0 10px}
+.archive-photo{margin:14px 0;color:var(--green)}
+.archive-photo figure{margin:10px 0}
+.archive-photo img{display:block;width:100%;height:auto}
+.archive-photo figcaption{font:14px/1.45 var(--label);color:var(--muted);margin:7px 0}
+.archive-photo a{color:var(--green)}
+#from-birth{color:var(--green);text-underline-offset:.2em}

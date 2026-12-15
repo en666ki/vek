@@ -63,7 +63,7 @@ EV('crisis.oldage', {
   kind: 'crisis', cause: 'oldage', age: [65, 120],
   title: 'Старость',
   reads: ['people.*'], writes: ['alive', 'death', 'faith'],
-  text: S => `Вам ${ageAt(S)}. ${has(S,'bundle')?'На тумбочке лежит узелок со старыми бумагами.':has(S,'played')?'На тумбочке забыли кассету.':'На тумбочке остыл чай.'} ${Object.values(S.people).some(p => p.alive && p.place === S.place && ['spouse','child','sibling'].includes(p.rel)) ? 'За дверью шепчутся свои. Ступают тихо, обходят скрипучую половицу.' : 'В коридоре слышны шаги. У вашей двери они замедляются и снова идут дальше.'}`,
+  text: S => `Вам ${ageAt(S)}. ${S.done['century.1998']?'На тумбочке лежит сложенный вчетверо лист со столетием вашей жизни.':has(S,'bundle')?'На тумбочке лежит узелок со старыми бумагами.':has(S,'played')?'На тумбочке забыли кассету.':'На тумбочке остыл чай.'} ${Object.values(S.people).some(p => p.alive && p.place === S.place && ['spouse','child','sibling'].includes(p.rel)) ? 'За дверью шепчутся свои. Ступают тихо, обходят скрипучую половицу.' : 'В коридоре слышны шаги. У вашей двери они замедляются и снова идут дальше.'}`,
   choices: [
     { id: 'family', text: 'Собрать своих, сказать, что хотели',
       when: S => Object.values(S.people).some(p => p.alive && p.place === S.place && ['spouse', 'child', 'sibling'].includes(p.rel)),

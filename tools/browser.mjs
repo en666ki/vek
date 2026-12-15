@@ -8,7 +8,7 @@ const browser=await chromium.launch();
 const errors=[];
 try {
   for(const width of [375,1280]){
-    const p=await browser.newPage({viewport:{width,height:800}});
+    const p=await browser.newPage({viewport:{width,height:800},hasTouch:width===375});
     p.setDefaultTimeout(4000);
     p.on('pageerror',err=>errors.push(err.message));
     p.on('console',m=>{if(['warning','error'].includes(m.type()))errors.push(m.text());});
@@ -21,6 +21,18 @@ try {
     await fits();
     await p.click('#go');
     await p.click('#start');
+    const relative=p.locator('.pn-people [data-person]').first();
+    await relative.hover();
+    assert.match(await p.innerText('.bio'),/отец/);
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator('.bio').count(),0);
+    await relative.focus();
+    await relative.press('Enter');
+    assert.ok(await p.isVisible('.bio'));
+    await p.keyboard.press('Escape');
+    if(width===375)await relative.tap();else await relative.click();
+    assert.match(await p.innerText('.bio'),/Год рождения/);
+    await p.keyboard.press('Escape');
     await p.click('[data-c=zemstvo]');
     await p.click('#pause');
     const before=await p.innerText('#clock');
@@ -28,6 +40,10 @@ try {
     assert.equal(before,await p.innerText('#clock'));
     await p.click('#skip');
     const scene=await p.innerText('#scene');
+    const bookmark=await p.evaluate(()=>localStorage.getItem('vek.save.v2'));
+    await p.goto(url+'?start=1&place=spb.city&sex=f');
+    assert.match(await p.innerText('.intro'),/Василиса/);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('vek.save.v2')),bookmark);
     await p.reload();
     await p.click('#go');
     await p.click('#back');
@@ -36,12 +52,33 @@ try {
     await p.click('#journal');
     assert.match(await p.innerText('dialog'),/земскую/);
     await p.click('#close');
+    let retained=false;
+    const viewed=new Set();
     async function finish(){
       for(let i=0;i<100;i++){
         if(await p.isVisible('#again'))break;
         if(await p.isVisible('#skip'))await p.locator('#skip').evaluate(b=>b.click());
         if(await p.isVisible('#again'))break;
         await fits();
+        for(const [id,pixels] of [['school',1200],['station',908]]){
+          const box=p.locator('#things [data-photo='+id+']');
+          if(!viewed.has(id) && await box.count()){
+            await box.locator('summary').click();
+            await p.waitForFunction(([selector,w])=>document.querySelector(selector)?.naturalWidth===w,
+              ['#things [data-photo='+id+'] img',pixels]);
+            await fits();
+            await box.locator('summary').click();
+            viewed.add(id);
+          }
+        }
+        const seen=await p.evaluate(()=>{
+          const s=JSON.parse(localStorage.getItem('vek.save.v2'));
+          const entries=s.journal.filter(x=>Math.floor(x.t)===Math.floor(s.t));
+          const text=document.querySelector('#feed').textContent;
+          return {present:entries.every(x=>text.includes(x.text)),earlier:entries.some(x=>x.t<=(s.trail.at(-1)?.t||0))};
+        });
+        assert.ok(seen.present,'the visible year lost at least one note');
+        retained ||= seen.earlier;
         assert.ok(await p.locator('.choices .index').evaluateAll(labels =>
           labels.every(el => el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) + 1)));
         await p.locator('[data-c]:enabled').first().evaluate(b=>b.click());
@@ -69,9 +106,13 @@ try {
     await finish();
     assert.notEqual(await p.locator('.taken').first().innerText(),old);
     assert.ok(await p.locator('[data-path]').count()>0);
+    const link=await p.locator('#from-birth').getAttribute('href');
+    assert.ok(link.includes('start=15') && !link.includes('trail'));
     await p.click('#keep');
     const archived=await p.locator('.taken').first().innerText();
     await p.reload();
+    assert.ok(viewed.has('school') && viewed.has('station'),'historical inserts missing');
+    assert.ok(retained,'did not exercise repeat decisions within one year');
     assert.equal(await p.locator('[data-book]').count(),1);
     await p.locator('[data-book]').first().click();
     assert.equal(await p.locator('.taken').first().innerText(),archived);
@@ -84,6 +125,21 @@ try {
     assert.equal(await p.locator('#replay-error:not(:empty)').count(),0);
     await p.close();
     console.log('Passed browser, archive and replay at '+width+'px');
+  }
+  for(const [query,role] of [['1&place=spb.city&sex=f','НКВД'],['15&place=ryazan.village&sex=m','райкоме']]){
+    const p=await browser.newPage();
+    p.on('pageerror',err=>errors.push(err.message));
+    p.setDefaultTimeout(5000);
+    await p.goto(url+'?start='+query);
+    await p.click('#start');
+    for(let n=0;n<100;n++){
+      if(await p.isVisible('#skip'))await p.locator('#skip').evaluate(b=>b.click());
+      if(await p.isVisible('#again'))break;
+      await p.locator('[data-c]:enabled').first().evaluate(b=>b.click());
+    }
+    assert.ok((await p.locator('.tree').innerText()).includes(role),'missing '+role);
+    console.log('Verified starting link and role '+role);
+    await p.close();
   }
   assert.deepEqual(errors,[]);
 }finally{await browser.close();}

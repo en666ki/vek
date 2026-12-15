@@ -19,9 +19,11 @@ test('Monte Carlo: 3000 lives, no invariant errors, every event and choice reach
   assert.equal(st.lives, 3000);
   // The main sample need not contain a centenarian. This additional route uses
   // ordinary choices from birth, without changing time, health or the RNG.
-  const oldest = liveOne(5736, 'first', { place: 'ryazan.village', sex: 'f' }).S;
+  const oldest = liveOne(10207, 'first', { place: 'ryazan.village', sex: 'f' }).S;
   assert.ok(oldest.done['boxes.1995'] && oldest.done['century.1998']);
   assert.ok(oldest.death.t - oldest.birth >= 100);
+  assert.equal(oldest.death.t, 1998.5);
+  assert.deepEqual(oldest.trail.slice(-2).map(x=>x.ev), ['century.1998','crisis.oldage']);
   assert.deepEqual(st.unseenEvents.filter(id => !oldest.done[id]), []);
   for (const key of st.unseenChoices) {
     const example = st.examples[key];

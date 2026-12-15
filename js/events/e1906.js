@@ -616,15 +616,18 @@ EV('evac.1915', {
   choices: [
     { id: 'leave', text: S => (volhynianGerman(S) ? 'Ехать со всеми, куда пошлют' : 'Уходить на восток'),
       fx: S => {
+        for (const p of Object.values(S.people)) {
+          if (p.alive && p.place===S.place && !p.flags.atWar &&
+              ['father','mother','sibling','spouse','child'].includes(p.rel)) p.place='moscow.city';
+        }
         moveTo(S, 'moscow.city');
-        for (const p of Object.values(S.people)) if (p.alive && p.place === S.origin.place) p.place = 'moscow.city';
         setFlag(S, 'refugee'); S.wealth = Math.max(0, S.wealth - 1);
       },
       result: 'Теплушка, сорок человек, неделя пути. В Москве — барак для беженцев, комитет даёт по пятнадцать копеек на душу.',
       log: 'Беженство 1915 года' },
     { id: 'stay', text: S => (volhynianGerman(S) ? 'Спрятаться у соседей-чехов' : 'Остаться: будь что будет'),
       roll: { p: S => (volhynianGerman(S) ? 0.6 : 0),
-        good: { fx: S => setFlag(S, 'stayedUnderOccupation'), text: S => (volhynianGerman(S) ? 'Пересидели в погребе. Урядник не нашёл, а потом стало не до вас.' : `Остались. Через месяц в ${village(S) ? 'селе' : 'городе'} другие солдаты, другие приказы, другие деньги.`) },
+        good: { fx: S => setFlag(S, 'stayedUnderOccupation'), text: S => (volhynianGerman(S) ? 'Пересидели в погребе. Урядник не нашёл, а потом стало не до вас.' : region(S)==='riga' ? 'Грузовые составы ушли. Заводской двор пуст, на полу цеха видны следы от станков. Фронт остановился за городом.' : `Остались. Через месяц в ${village(S) ? 'селе' : 'городе'} другие солдаты, другие приказы, другие деньги.`) },
         bad: { fx: S => { moveTo(S, 'moscow.city'); setFlag(S, 'refugee'); setFlag(S, 'deported1915'); S.wealth = 0; },
           text: 'Нашли. Выслали под конвоем, без вещей.' } } },
   ],

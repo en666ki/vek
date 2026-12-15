@@ -90,6 +90,11 @@ const poolChance = S => Math.min(1, 0.3 + 0.45 * (S.t - (S.lastDecisionT ?? S.t)
 
 // The decision due right now, if any: { ev } or { end } (death without an event).
 function dueDecision(S) {
+  // A milestone already passed within this step. Leave the terminal event queued.
+  if (S.pending[0]?.cause==='oldage') {
+    const milestone=byKind.key.find(e=>e.beforeOldAge && eligible(S,e));
+    if(milestone)return {ev:milestone};
+  }
   while (S.pending.length) {
     const q = S.pending.shift();
     if (q.crisis && !CRISES.some(c => c.id === q.crisis && c.regions.includes(region(S)))) continue;

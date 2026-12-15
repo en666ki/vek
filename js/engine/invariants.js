@@ -85,6 +85,18 @@ export function checkState(S, prev) {
     if (s.to == null && ARMIES[s.army].ends != null && S.t > ARMIES[s.army].ends + 0.01) err(`служба в ${s.army} открыта после конца этой армии`);
   }
   if (S.alive && S.place === 'front.civil' && !S.service.some(s => s.to == null)) err('герой в армии Гражданской войны без открытой службы');
+  if (S.party?.staff && (S.party.status !== 'member' || (S.office && !S.office.until))) err('несовместимые должности');
+  if (S.office) {
+    const {since,until,stages}=S.office;
+    if (S.office.previous && !(S.office.previous.until <= since)) err('сроки службы в ведомстве пересекаются');
+    if (since > S.t || (until != null && (until < since || until > S.t))) err('срок службы в ведомстве');
+    if (S.service.some(s => s.from < (until ?? Infinity) && (s.to ?? Infinity) > since)) err('двойная служба');
+    const order=stages.map(x=>x.agency).join('/');
+    if (!['cheka','cheka/ogpu','cheka/ogpu/nkvd','nkvd'].includes(order)) err('порядок ведомств');
+    if (stages.some(x => x.t > S.t || x.t < since || x.t > (until ?? Infinity) ||
+      (x.agency === 'cheka' && x.t >= 1922.1) || (x.agency === 'ogpu' && x.t < 1923.86) ||
+      (x.agency === 'nkvd' && x.t < 1934.52))) err('дата назначения');
+  }
   const sv = [...S.service].sort((a, b) => a.from - b.from);
   for (let i = 1; i < sv.length; i++) {
     if (sv[i - 1].to == null || sv[i - 1].to > sv[i].from) err(`службы пересекаются: ${sv[i - 1].army} и ${sv[i].army}`);

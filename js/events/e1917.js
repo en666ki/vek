@@ -37,7 +37,7 @@ const badOrigin = S => ['noble', 'merchant', 'clergy', 'honorary'].includes(S.or
 const coverOrigin = S => (S.origin.ethnicity === 'jewish' || S.place.endsWith('.city') ? 'worker' : 'peasant');
 
 EV('anketa.1924', {
-  kind: 'key', when: { from: 1924.0, to: 1925.0 }, who: S => soviet(S) && literate(S),
+  kind: 'key', when: { from: 1924.0, to: 1925.0 }, who: S => soviet(S) && literate(S) && !(S.office && !S.office.until),
   title: 'Анкета',
   reads: ['origin', 'service'], writes: ['anketa.*', 'people.*', 'flags.*', 'wealth'],
   text: S => `${badOrigin(S) ? 'С вашим происхождением анкета — это приговор или пропуск, смотря что напишете. ' : ''}На службу без анкеты не берут. Пункт третий: «Социальное происхождение». Пункт седьмой: «Служили ли в белых армиях». В отделе кадров сидит бывший матрос с орденом Красного Знамени.`,

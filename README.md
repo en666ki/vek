@@ -48,3 +48,12 @@ The browser check uses isolated contexts at 375 and 1280 pixels. It exercises th
 - [Historical sources and open questions](docs/HISTORY.md)
 
 Historical events serve as constraints on fictional biographies. Risk weights are gameplay estimates. The simulated cohorts do not measure historical population outcomes.
+
+## Reproducible starting draws
+
+With the local server running, open a birth preview. The links supply the seed and two filters. They never choose an action. In this content version, selecting the first available option at every decision reproduces these two browser checks.
+
+- [Vasilisa, St Petersburg](http://127.0.0.1:8932/?start=1&place=spb.city&sex=f) takes a provincial Cheka clerical job in 1921, stays on through the OGPU transition and accepts an NKVD posting in 1934.
+- [Fyodor, Ryazan](http://127.0.0.1:8932/?start=15&place=ryazan.village&sex=m) applies to the party in 1925, becomes a member in 1927 and moves to salaried district committee work in 1929.
+
+The end screen includes a link for replaying a birth without publishing any decisions. The local archive stays in the original browser. An earlier build may draw a different route from the same seed. For constraints, test cases and credits see [the second review](docs/PATHS.md) and [documentary material](docs/ART.md).

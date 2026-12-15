@@ -10,7 +10,7 @@ import { NEWS } from '../data/news.js';
 import { ENGINE_CAUSES } from './game.js';
 
 const STATE_KEYS = new Set(['alive', 'death', 'place', 'abroad', 'health', 'wealth', 'edu', 'skills',
-  'faith', 'party', 'service', 'record', 'roles', 'anketa', 'people', 'patrons', 'flags', 'origin']);
+  'faith', 'party', 'office', 'service', 'record', 'roles', 'anketa', 'people', 'patrons', 'flags', 'origin']);
 const RELS = new Set(['father', 'mother', 'sibling', 'spouse', 'child', 'friend', 'beloved', 'boss', 'neighbour']);
 
 const src = f => (typeof f === 'function' ? f.toString() : '');
