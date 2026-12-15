@@ -2,7 +2,7 @@
 // No numbers: words of the time. Relatives whose death has not reached the hero are
 // shown as the hero believes them to be — alive, at the last known place.
 
-import { PLACES, POWERS, controlAt } from './data/world.js';
+import { placeTitle, POWERS, controlAt } from './data/world.js';
 import { fullName, ageAt, region } from './engine/state.js';
 import { fmtDate } from './engine/game.js';
 
@@ -17,7 +17,7 @@ const EDU = {
   cadet: 'кадетский корпус', institute: 'институт благородных девиц', teachers: 'учительская семинария',
   commercial: 'коммерческое училище', likbez: 'ликбез', diocesan: 'епархиальное училище',
 };
-const REL = { father: ['отец'], mother: ['мать'], sibling: ['брат', 'сестра'], beloved: ['милый', 'милая'],
+const REL = { neighbor: ['сосед', 'соседка'], boss: ['начальник', 'начальница'], father: ['отец'], mother: ['мать'], sibling: ['брат', 'сестра'], beloved: ['милый', 'милая'],
   spouse: ['муж', 'жена'], child: ['сын', 'дочь'], friend: ['товарищ', 'подруга'] };
 
 export const years = n => {
@@ -34,7 +34,7 @@ function relWord(S, p) {
 
 function believedFate(S, p) {
   if (p.alive || !S.knownDeaths?.[p.id] && p.cause !== 'infancy') {
-    const where = p.place !== S.place ? `, ${PLACES[p.place]?.name}` : '';
+    const where = p.place !== S.place ? `, ${placeTitle(p.place, S.t)}` : '';
     return { dead: false, text: `${years(Math.floor(S.t - p.born))}${where}` };
   }
   const v = p.sex === 'f' ? 'умерла' : 'умер';
@@ -51,14 +51,16 @@ export function panelHTML(S) {
   }).join('');
   const news = S.known.slice(-6).reverse().map(n => `
     <li><span class="when">${fmtDate(n.t)}${n.src ? ' · ' + esc(n.src) : ''}</span>${esc(n.text)}</li>`).join('');
-  const edu = EDU[S.edu] || S.edu;
+  const edu = S.edu === 'church' ? (o.confession === 'lutheran' ? 'школа при кирхе' : 'сельская школа')
+    : S.edu === 'none' && o.estate === 'noble' && !S.done['school.1906'] ? 'домашнее учение'
+    : EDU[S.edu] || S.edu;
   return `
     <div class="pn-name">${esc(fullName(S.hero))}</div>
-    <div class="pn-sub">${years(ageAt(S))} · ${esc(PLACES[S.place].name)}</div>
+    <div class="pn-sub">${years(ageAt(S))} · ${esc(placeTitle(S.place, S.t))}</div>
     <dl>
       <dt>Здоровье</dt><dd>${HEALTH[Math.max(0, Math.min(5, S.health))]}</dd>
       <dt>Достаток</dt><dd>${WEALTH[Math.max(0, Math.min(4, S.wealth))]}</dd>
-      <dt>Грамота</dt><dd>${Array.isArray(edu) ? edu[f ? 1 : 0] : edu}</dd>
+      <dt>Грамота</dt><dd>${Array.isArray(edu) ? edu[f ? 1 : 0] : esc(edu)}</dd>
       <dt>Над вами</dt><dd>${esc(power?.talk || power?.name || '')}</dd>
     </dl>
     <h3>Близкие</h3>

@@ -18,7 +18,7 @@ const src = f => (typeof f === 'function' ? f.toString() : '');
 function fnSources(ev) {
   const parts = [src(ev.who), src(ev.text), src(ev.title), src(ev.fx), src(ev.weight)];
   for (const c of ev.choices || []) {
-    parts.push(src(c.when), src(c.req), src(c.fx), src(c.result), src(c.log));
+    parts.push(src(c.text), src(c.when), src(c.req), src(c.fx), src(c.result), src(c.log));
     if (c.roll) for (const b of [c.roll.good, c.roll.bad]) if (b) parts.push(src(b.fx), src(b.text));
     if (c.roll) parts.push(src(c.roll.p));
   }
@@ -46,6 +46,13 @@ export function lint(EVENTS) {
     for (const c of ev.choices || []) {
       if (cids.has(c.id)) E(id, `вариант ${c.id} повторяется`);
       cids.add(c.id);
+      if (c.grave) {
+        const effect = src(c.fx);
+        if (ev.choices.at(-1) !== c || c.roll || /wealth/.test(effect) ||
+            !effect.includes('learns(') || !effect.includes('addRole(')) {
+          E(id, 'Т13: тяжкое дело — последним, без награды, с ролью и свидетелем');
+        }
+      }
       if (!c.text) E(id, `вариант ${c.id} без текста`);
       if (c.roll && (!c.roll.good || !c.roll.bad || c.roll.p == null)) E(id, `вариант ${c.id}: бросок без good/bad/p`);
       if (c.goto && !EVENTS[c.goto]) E(id, `вариант ${c.id}: goto на несуществующее событие ${c.goto}`);
@@ -88,7 +95,7 @@ export function lint(EVENTS) {
     if (moment && !ev.month && /Пасх|Рождеств|Пейсах|Лиго|страд|Крещени|Иванов день/.test(s + (typeof ev.text === 'string' ? ev.text : ''))) {
       E(id, 'сезонное мимолётное событие без month (CONTENT.md, Т7)');
     }
-    for (const f of flagWrites(s)) {
+    for (const f of [...flagWrites(s), ...(ev.sets || [])]) {
       written.add(f);
       if (!ev.writes.some(w => w === 'flags.*' || w === `flags.${f}`)) E(id, `пишет флаг ${f}, но не объявил его в writes`);
     }

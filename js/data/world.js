@@ -81,6 +81,14 @@ export const PLACES = {
   'abroad.europe': { region: 'abroad', name: 'эмиграция', from: 1918.0 },
 };
 
+export function placeTitle(id, t) {
+  if (id === 'spb.city') return t < 1914.63 ? 'Санкт-Петербург' : t < 1924.07 ? 'Петроград'
+    : t < 1991.68 ? 'Ленинград' : 'Санкт-Петербург';
+  if (id === 'ryazan.village' && t >= 1929) return 'село под Рязанью';
+  if (id === 'livonia.village' && t >= 1919) return 'хутор в Видземе';
+  return PLACES[id].name;
+}
+
 export function controlAt(region, t) {
   const tl = CONTROL[region];
   if (!tl) throw new Error(`no control timeline for region ${region}`);
@@ -97,6 +105,9 @@ const CAMP = { RE: 'ru', RR: 'ru', ARMY: 'any', RSFSR: 'ru', UkrSSR: 'ru', LSSR:
 export const LINES = { from: 1914.6, to: 1921.5 };
 
 export function cutOff(regionA, regionB, t) {
+  if (t >= 1939.67 && t < 1945.4) {
+    return (controlAt(regionA, t) === 'DE_OCC') !== (controlAt(regionB, t) === 'DE_OCC');
+  }
   if (t < LINES.from || t >= LINES.to) return false;
   const a = CAMP[controlAt(regionA, t)], b = CAMP[controlAt(regionB, t)];
   return a !== 'any' && b !== 'any' && a !== b;
@@ -105,7 +116,7 @@ export function cutOff(regionA, regionB, t) {
 // The first moment from t on when a letter can pass between the two regions.
 export function mailOpensAt(regionA, regionB, t) {
   let u = t;
-  while (cutOff(regionA, regionB, u) && u < LINES.to) u += 1 / 24;
+  while (cutOff(regionA, regionB, u) && u < 1945.4) u += 1 / 24;
   return u;
 }
 

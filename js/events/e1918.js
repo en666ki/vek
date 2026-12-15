@@ -97,9 +97,9 @@ EV('civil.end', {
   who: S => !!openArmy(S) && S.t >= END_AT[openArmy(S)],
   at: S => (openArmy(S) ? END_AT[openArmy(S)] : null),
   title: 'Конец войны',
-  reads: ['service'], writes: ['service', 'place', 'flags.*', 'roles', 'alive', 'death'],
+  reads: ['service'], writes: ['service', 'place', 'abroad', 'flags.*', 'roles', 'alive', 'death', 'people.*'],
   text: S => ({
-    WHITE_E: 'Январь двадцатого. Колчак выдан, армия уходит на восток по льду Байкала. Остающихся обещают пощадить — красные обещают.',
+    WHITE_E: 'Зима. Армия Колчака уходит на восток по льду Байкала. Остающихся обещают пощадить — красные обещают.',
     WHITE_S: 'Ноябрь двадцатого. Перекоп взят, в Севастополе грузятся на пароходы — кто куда, лишь бы прочь. Красные обещают амнистию тем, кто останется.',
     UNR: 'Ноябрь двадцатого. Армию Директории оттеснили за Збруч, к полякам. Там обещают лагеря и, может быть, когда-нибудь — возвращение.',
     PL: 'Перемирие. Полк возвращается в казармы, рекрутов распускают по домам.',
@@ -116,6 +116,9 @@ EV('civil.end', {
       fx: S => { moveTo(S, 'moscow.city'); setFlag(S, 'cadreSoldier'); },
       result: 'Полк перевели в казармы под Москвой. Паёк, сапоги, политграмота по вечерам.',
       log: 'Остался в Красной армии' },
+    { id: 'rail', text: 'Взять расчёт и наняться на железную дорогу', when: S => ['PL', 'LV', 'BLW'].includes(openArmy(S)),
+      fx: S => { const a = openArmy(S); closeService(S); moveTo(S, ARMY_TOWN[a]); setFlag(S, 'railway'); },
+      result: 'На станции нужны люди. Первую ночь после расчёта вы проспали в пустом вагоне, подложив под голову свёрнутую шинель.' },
     { id: 'east', text: 'Уходить с армией на восток', when: S => openArmy(S) === 'WHITE_E',
       roll: { p: 0.45,
         good: { fx: S => { closeService(S); moveTo(S, 'abroad.europe'); addRole(S, 'civil.end', 'emigrant'); },
@@ -143,7 +146,7 @@ EV('city.hunger.1918', {
   kind: 'key', when: { from: 1918.3, to: 1918.9 }, where: ['spb.city', 'moscow.city'],
   who: S => !openService(S),
   title: 'Голод',
-  reads: ['wealth', 'edu', 'people.*'], writes: ['wealth', 'place', 'flags.*'],
+  reads: ['wealth', 'edu', 'people.*'], writes: ['wealth', 'place', 'flags.*', 'health'],
   text: S => (S.place === 'spb.city'
     ? 'Восемнадцатый год. Хлеб по карточкам — осьмушка фунта в день, по категориям: рабочим больше, «бывшим» меньше всех. Правительство уехало в Москву, заводы стоят.'
     : 'Восемнадцатый год. Хлеб по карточкам, на Сухаревке — за любые деньги. Из деревень везут муку мешочники, на вокзалах их обыскивают заградотряды.'),
@@ -153,6 +156,9 @@ EV('city.hunger.1918', {
       fx: S => moveTo(S, homeOf(S)),
       result: 'Дома не голодно, но лишний рот — лишний рот. Вас поставили к работе с первого дня.',
       log: 'В 1918 уехал от голода в деревню' },
+    { id: 'canteen', text: 'Наняться в столовую за обед',
+      fx: S => { S.health = Math.min(5, S.health + 1); },
+      result: 'Целый день вы мыли котлы. Вечером кухарка налила супу до краёв и отвернулась, пока вы прятали хлеб.' },
     { id: 'bag', text: 'Ездить мешочником за хлебом',
       roll: { p: 0.35,
         good: { fx: S => setFlag(S, 'bagman'), text: 'Три дня на крыше вагона, туда и обратно. Довезли два пуда — полгода жизни.' },
@@ -331,15 +337,15 @@ EV('shtetl.pogrom.1919', {
 });
 
 // =========================================================================== Latvians
-// Iskolat — the executive committee of the Latvian Rifle regiments (1917). In March 1918 the
+// Iskolastrel represented the rifle regiments. Iskolat was a separate executive committee. In March 1918 the
 // government moved to Moscow and Latvian riflemen guarded the Kremlin; in April the Latvian
 // Soviet Rifle Division was formed.
 EV('strelki.1918', {
-  kind: 'key', sex: 'm', when: { from: 1918.2, to: 1918.45 }, where: ['moscow.city', 'spb.city'],
+  kind: 'key', sex: 'm', when: { from: 1918.27, to: 1918.45 }, where: ['moscow.city', 'spb.city'],
   who: S => eth(S) === 'latvian' && !openService(S),
   title: 'Стрелки',
   reads: ['origin'], writes: ['service', 'place', 'flags.*', 'roles'],
-  text: 'Латышские стрелковые полки ушли с фронта под красным флагом: их солдатский комитет, Исколат, ещё в семнадцатом встал за Советы. Правительство переехало в Москву, Кремль охраняют латыши. Земляки зовут: «Дома немцы, а здесь — свои». Записывают в советскую латышскую дивизию.',
+  text: 'В очереди за хлебом слышна родная речь. Спорят, куда теперь податься. В Видземе, где ещё зимой распоряжался Исколат, уже немцы. А у стрелков свой комитет, Исколастрел. В Москве латыши стоят в карауле у Кремля. Земляки зовут: «Дома немцы, а здесь — свои». Записывают в советскую латышскую дивизию.',
   choices: [
     { id: 'join', text: 'Записаться в стрелки',
       fx: S => { S.service.push({ army: 'RKKA', from: S.t, to: null }); moveTo(S, 'moscow.city'); setFlag(S, 'latStrelok'); addRole(S, 'strelki.1918', 'latStrelok'); },
@@ -373,7 +379,7 @@ EV('lv.1919', {
   kind: 'key', when: { from: 1919.02, to: 1919.35 }, where: ['riga.city', 'livonia.village'],
   who: S => powerHere(S) === 'LSSR' && !openService(S),
   title: 'Советская Латвия',
-  reads: ['origin'], writes: ['service', 'place', 'flags.*', 'roles', 'alive', 'death'],
+  reads: ['origin'], writes: ['service', 'place', 'abroad', 'flags.*', 'roles', 'alive', 'death', 'people.*'],
   text: S => (village(S)
     ? 'В волости исполком: имения национализированы, хутора обложены хлебом. В лесах — отряды против красных, на западе — Калпак и ландесвер.'
     : 'Советская Латвия: Стучка, ревтрибунал, хлеб по карточкам. Домовладельцев выселяют, «баронов» берут в заложники.'),
@@ -391,6 +397,9 @@ EV('lv.1919', {
     { id: 'landeswehr', text: 'К ландесверу', when: S => male(S) && eth(S) === 'german',
       fx: S => { S.service.push({ army: 'BLW', from: S.t, to: null }); moveTo(S, 'front.civil'); },
       result: 'Офицеры — остзейские бароны, солдаты — гимназисты из Риги. Говорят только по-немецки.' },
+    { id: 'shelter', text: 'Взять к себе семью без крова', when: female,
+      fx: S => { const p = addPerson(S, 'friend', 'f', S.birth - 3, { stranger: true }); p.attitude = 2; },
+      result: 'Отгородили простынёй угол у окна. По ночам соседка качает ребёнка, а днём ходит за хлебом на всех.' },
     { id: 'office', text: 'Служить в исполкоме', when: S => female(S) && literate(S),
       fx: S => setFlag(S, 'lsrClerk'),
       result: 'Протоколы, списки, печати. Весной красные уйдут, а списки — останутся.' },
@@ -462,13 +471,13 @@ EV('volga.1921', {
           text: 'Расстреляны по приговору трибунала.' } } },
     { id: 'aside', text: 'Остаться в стороне',
       result: 'Вы не вышли. После усмирения половину мужчин колонии увезли; вас среди них нет.' },
-    { id: 'grave', grave: true, text: 'Назвать тех, кто звонил в набат',
+    { id: 'grave', grave: true, text: 'Взять на душу то, о чём потом молчат',
       fx: S => {
         addRole(S, 'volga.1921', 'grave'); setFlag(S, 'informer1921');
         const n = addPerson(S, 'neighbor', 'm', S.birth - 10, { stranger: true });
         n.place = S.place; n.attitude = -2; learns(S, n.id, 'informer1921');
       },
-      result: 'Вы назвали. Больше об этом в колонии не говорят — при вас.' },
+      result: 'С тех пор при вас замолкают, едва речь зайдёт о набате.' },
   ],
 });
 
@@ -532,7 +541,7 @@ EV('return.1921', {
   },
   title: 'Оптация',
   reads: ['origin', 'people.*'], writes: ['place', 'flags.*', 'roles', 'people.*'],
-  text: S => `Объявили: родившиеся там, где теперь ${OVER_BORDER[birthRegion(S)] === 'PL' ? 'Польша' : 'Латвия'}, могут выбрать её гражданство и уехать. Нужно подать бумаги, пройти комиссию и ждать эшелона. Что дома — никто толком не знает.`,
+  text: S => `Объявили: родившиеся там, где теперь ${OVER_BORDER[birthRegion(S)] === 'PL' ? 'Польша' : 'Латвия'}, могут просить о приёме в её гражданство и выезде. Нужно подать бумаги, пройти комиссию и ждать эшелона. Что дома — никто толком не знает.`,
   choices: [
     { id: 'go', text: S => `Ехать — ${PLACES[S.origin.place].name === 'Варшава' ? 'в Варшаву' : `туда, где родились`}`,
       fx: S => {

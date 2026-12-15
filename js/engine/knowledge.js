@@ -25,6 +25,7 @@ export function paperName(S) {
   const o = S.origin;
   // under Soviet power the papers are Soviet; under the Whites, the Rada or Poland — their own
   if (POWERS[controlAt(region(S), S.t)]?.soviet) return '«Правда»';
+  if (S.t >= 1918) return S.t >= 1939 && controlAt(region(S), S.t) === 'DE_OCC' ? 'Из оккупационной газеты' : 'Местная газета';
   if (o.confession === 'judaism' && S.t < 1917.85) return '«Дер фрайнд»';
   if (o.ethnicity === 'polish') return '«Курьер Варшавский»';
   if (o.ethnicity === 'latvian') return S.t >= 1911.6 ? '«Яунакас зиняс»' : '«Дзимтенес вестнесис»';
@@ -40,6 +41,7 @@ export function paperName(S) {
 
 // Who tells an illiterate hero (or a child) the news.
 export function talkSource(S) {
+  if (S.t >= 1918) return 'От соседей';
   if (ageAt(S) < 12) return 'Взрослые говорят';
   const o = S.origin;
   if (o.confession === 'judaism') return 'В синагоге говорят';
@@ -66,10 +68,11 @@ export function queueNews(S, t0, t1) {
   for (const n of NEWS) {
     if (n.t <= t0 || n.t > t1) continue;
     if (n.where && !n.where.some(w => placeMatches(w, S.place))) continue;
-    if (n.who && !n.who(S)) continue;
-    const ch = channel(S);
+    const then = { ...S, t: n.t };
+    if (n.who && !n.who(then)) continue;
+    const ch = channel(then);
     const text = ch.via === 'paper' ? (n.paper || n.talk) : (n.talk || n.paper);
-    deliver(S, { due: n.t + (n.immediate ? 0 : ch.delay), id: n.id, src: ch.via === 'paper' && !n.paper ? talkSource(S) : ch.src, text });
+    deliver(S, { due: n.t + (n.immediate ? 0 : ch.delay), id: n.id, src: ch.via === 'paper' && !n.paper ? talkSource(then) : ch.src, text });
   }
 }
 
@@ -77,11 +80,11 @@ export function queueNews(S, t0, t1) {
 export function queueDeath(S, p) {
   const sameRegion = PLACES[p.place]?.region === region(S);
   // killed, not died: in a pogrom, in battle, by a firing squad
-  const violent = ['pogrom', 'battle', 'terror'].includes(p.cause);
+  const violent = ['persecution', 'pogrom', 'battle', 'terror'].includes(p.cause);
   const verb = violent ? (p.sex === 'f' ? 'погибла' : 'погиб') : p.sex === 'f' ? 'умерла' : 'умер';
   const f = p.sex === 'f';
   const rel = { father: 'Отец', mother: 'Мать', sibling: f ? 'Сестра' : 'Брат', spouse: f ? 'Жена' : 'Муж',
-    child: f ? 'Дочь' : 'Сын', beloved: '', friend: f ? 'Подруга' : 'Товарищ' }[p.rel] || '';
+    child: f ? 'Дочь' : 'Сын', beloved: '', friend: f ? 'Подруга' : 'Товарищ', neighbor: f ? 'Соседка' : 'Сосед' }[p.rel] || '';
   const delay = sameRegion ? 0 : literate(S) ? 0.15 + next(S.rng) * 0.5 : 0.5 + next(S.rng) * 2;
   // across a front line no letter passes: the news waits until the mail opens (DESIGN §5.3)
   const opens = sameRegion ? p.died : mailOpensAt(PLACES[p.place].region, region(S), p.died);

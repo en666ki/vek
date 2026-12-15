@@ -11,14 +11,14 @@
 // Between decisions time flows: aging, NPCs, background risk, news, and «moments» —
 // small happenings without a choice, weighted to who the hero is and what they did.
 
-import { EVENTS, eligible, bindRoles } from './events.js';
+import { EVENTS, byKind, eligible, bindRoles } from './events.js';
 import { checkState, checkWrites, snapshot, prevOf } from './invariants.js';
 import { InvariantError, ageAt, region, die, npcDie, ARMIES } from './state.js';
 import { chance, next, weighted } from './rng.js';
 import { queueNews, queueDeath, flushInbox } from './knowledge.js';
 import { checkVoice } from './voice.js';
 import {
-  eraAt, CRISES, END_T, PLACES, baseMortality, controlAt, POWERS, placeExistsAt, CONTROL,
+  eraAt, CRISES, END_T, PLACES, placeTitle, baseMortality, controlAt, POWERS, placeExistsAt, CONTROL,
 } from '../data/world.js';
 import { POWER_CHANGE, powerChangeText } from '../data/power-change.js';
 
@@ -27,7 +27,7 @@ const MONTHS = ['январь', 'февраль', 'март', 'апрель', '�
 
 export function fmtDate(t) {
   const y = Math.floor(t + 1e-9);
-  const m = Math.min(11, Math.round((t - y) * 12));
+  const m = Math.min(11, Math.max(0, Math.floor((t - y) * 12 + 1e-8)));
   return `${MONTHS[m]} ${y}`;
 }
 
@@ -62,13 +62,12 @@ export function render(S) {
   const ev = EVENTS[id];
   const choices = choiceView(S, ev, B);
   if (!choices.some(c => c.enabled)) throw new InvariantError(`${id}: тупик — нет доступных вариантов`);
-  // In a crisis the player always has a real choice: never a single button.
-  if (ev.kind === 'crisis' && choices.filter(c => c.enabled).length < 2) {
-    throw new InvariantError(`${id}: в кризисе меньше двух доступных вариантов`);
+  if (choices.filter(c => c.enabled).length < 2) {
+    throw new InvariantError(`${id}: меньше двух доступных вариантов`);
   }
   const sc = {
     id, kind: ev.kind, title: typeof ev.title === 'function' ? ev.title(S, B) : ev.title,
-    date: fmtDate(S.t), age: ageAt(S), place: PLACES[S.place].name,
+    date: fmtDate(S.t), age: ageAt(S), place: placeTitle(S.place, S.t),
     power: POWERS[controlAt(region(S), S.t)]?.name,
     text: typeof ev.text === 'function' ? ev.text(S, B) : ev.text, choices,
   };
@@ -77,7 +76,7 @@ export function render(S) {
 }
 
 function pickCrisis(S, cause) {
-  const cands = Object.values(EVENTS).filter(e => e.kind === 'crisis' && e.cause === cause && eligible(S, e));
+  const cands = byKind.crisis.filter(e => e.cause === cause && eligible(S, e));
   if (!cands.length) return null;
   return weighted(S.rng, cands.map(e => [e, e.weight]));
 }
@@ -93,20 +92,28 @@ const poolChance = S => Math.min(1, 0.3 + 0.45 * (S.t - (S.lastDecisionT ?? S.t)
 function dueDecision(S) {
   while (S.pending.length) {
     const q = S.pending.shift();
+    if (q.crisis && !CRISES.some(c => c.id === q.crisis && c.regions.includes(region(S)))) continue;
     const ev = q.id ? EVENTS[q.id] : pickCrisis(S, q.cause);
-    if (ev && eligible(S, ev)) return { ev };
+    if (ev && eligible(S, ev)) {
+      if (q.crisis && ['famine', 'flu', 'epidemic', 'cholera'].includes(q.cause)) {
+        const wave = q.cause === 'epidemic' ? 'typhus1918' : q.crisis;
+        if (S.done[wave]) continue;
+        S.done[wave] = true;
+      }
+      return { ev };
+    }
     if (!ev && (q.cause === 'oldage' || q.cause === 'illness')) {
       die(S, q.cause);
       return { end: true };
     }
   }
-  const keys = Object.values(EVENTS)
-    .filter(e => e.kind === 'key' && eligible(S, e))
+  const keys = byKind.key
+    .filter(e => eligible(S, e))
     .sort((a, b) => (a.when?.from ?? 0) - (b.when?.from ?? 0));
   if (keys.length) return { ev: keys[0] };
   if (!S.poolTried) {
     S.poolTried = true;
-    const pool = Object.values(EVENTS).filter(e => e.kind === 'pool' && eligible(S, e));
+    const pool = byKind.pool.filter(e => eligible(S, e));
     if (pool.length && chance(S.rng, poolChance(S))) return { ev: weighted(S.rng, pool.map(e => [e, e.weight])) };
   }
   return null;
@@ -115,6 +122,7 @@ function dueDecision(S) {
 export function flow(S) {
   if (!S.alive) return { end: true, death: S.death, items: S.feed.splice(0) };
   if (S.scene) return { scene: render(S) };
+  if (S.feed.length) return { items: S.feed.splice(0), t: S.t };
   const d = dueDecision(S);
   if (d?.end) return { end: true, death: S.death, items: S.feed.splice(0) };
   if (d) return { scene: present(S, d.ev) };
@@ -147,14 +155,20 @@ function seasonT(S, ev, t0) {
 
 // Moments: weighted by the hero; each may change state within its declared writes.
 function runMoments(S, t0, dt) {
-  const want = Math.min(MOMENTS_PER_STEP, Math.floor(MOMENT_RATE * dt + next(S.rng)));
+  // During a lull, use the next eligible personal detail instead of a blank step.
+  const last = Math.max(S.lastDecisionT, ...Object.values(S.momentLast));
+  const min = S.t - last >= 1.5 ? 1 : 0;
+  const want = Math.max(min, Math.min(MOMENTS_PER_STEP, Math.floor(MOMENT_RATE * dt + next(S.rng))));
   for (let i = 0; i < want; i++) {
-    const cands = Object.values(EVENTS).filter(e => e.kind === 'moment' && eligible(S, e)
+    const cands = byKind.moment.filter(e => eligible(S, e)
       && (!e.cooldown || S.t - (S.momentLast[e.id] ?? -99) >= e.cooldown)
       && (e.month == null || seasonT(S, e, t0) != null));
     if (!cands.length) return;
     const ev = weighted(S.rng, cands.map(e => [e, typeof e.weight === 'function' ? e.weight(S) : e.weight]));
-    playMoment(S, ev, ev.month == null ? t0 + (i + 1) / (want + 1) * dt : seasonT(S, ev, t0));
+    // A state change (birth, wedding, etc.) is dated when it takes effect.
+    const at = ev.month == null ? S.t : seasonT(S, ev, t0);
+    if (ev.when && (at < ev.when.from || at >= ev.when.to)) continue;
+    playMoment(S, ev, at);
   }
 }
 
@@ -187,7 +201,7 @@ function powerChanges(S, t0, t1) {
     // how many times the same change already happened here: the second one is told differently
     const tl = CONTROL[reg];
     const n = tl.filter(([f, p], i) => f < from && i > 0 && p === to && tl[i - 1][1] === was).length;
-    const text = powerChangeText(was, to, village, POWERS[to].talk, n);
+    const text = powerChangeText(was, to, village, POWERS[to].talk, n, from);
     // checked on the day of the change: two changes may fall into one step (Kiev, 1918)
     const now = S.t; S.t = from;
     try { checkVoice(S, text, `власть ${was}>${to}`); } finally { S.t = now; }
@@ -206,8 +220,8 @@ function closeArmies(S, t1) {
 // Next key event start inside (t0, t1], so a big step never jumps over a key date.
 function nextKeyStart(S, t0, t1) {
   let best = t1;
-  for (const e of Object.values(EVENTS)) {
-    if (e.kind !== 'key' || S.done[e.id] || !e.when) continue;
+  for (const e of byKind.key) {
+    if (S.done[e.id] || !e.when) continue;
     if (e.when.from > t0 && e.when.from < best) best = e.when.from;
     // an event may name its own date for this hero (the end of the hero's army)
     const at = e.at?.(S);
@@ -230,7 +244,10 @@ export function advance(S) {
   for (const p of Object.values(S.people)) {
     if (!p.alive) continue;
     // a place that ceased to exist (the front in 1918) sends its people home
-    if (!placeExistsAt(p.place, S.t)) p.place = S.origin.place;
+    if (!placeExistsAt(p.place, S.t)) {
+      p.place = p.flags.home || S.origin.place;
+      delete p.flags.atWar;
+    }
     const reg = PLACES[p.place]?.region;
     const mult = CRISES.filter(c => c.regions.includes(reg) && t1 > c.from && t0 < c.to)
       .reduce((m, c) => Math.max(m, c.npcMult), 1);
@@ -244,8 +261,10 @@ export function advance(S) {
 
   // hero: background illness / old age
   const age = ageAt(S);
-  const q = Math.min(baseMortality(age, S.origin.sex, S.t) * (age >= 65 ? 1 : ILLNESS_SCALE), 0.95);
-  if (chance(S.rng, 1 - Math.pow(1 - q, dt))) S.pending.push({ cause: age >= 65 ? 'oldage' : 'illness' });
+  const frailty = 1 + (3 - S.health) * 0.12;
+  const q = Math.min(baseMortality(age, S.origin.sex, S.t) * frailty * (age >= 65 ? 1 : ILLNESS_SCALE), 0.95);
+  const recovering = S.trail.some(x => x.ev.startsWith('crisis.illness') && S.t - x.t < 2);
+  if (!recovering && chance(S.rng, 1 - Math.pow(1 - q, dt))) S.pending.push({ cause: age >= 65 ? 'oldage' : 'illness' });
 
   // hero: regional crises
   for (const c of CRISES) {
@@ -277,12 +296,15 @@ export function choose(S, choiceId) {
 
   const prev = prevOf(S);
   const before = snapshot(S);
+  const title = typeof ev.title === 'function' ? ev.title(S, B) : ev.title;
+  const place = S.place;
   const parts = [];
   if (c.fx) c.fx(S, B);
   if (c.result) parts.push(typeof c.result === 'function' ? c.result(S, B) : c.result);
   let roll = null;
   if (c.roll) {
     const p = typeof c.roll.p === 'function' ? c.roll.p(S, B) : c.roll.p;
+    if (!Number.isFinite(p) || p < 0 || p > 1) throw new InvariantError(id + ': invalid probability');
     const bad = chance(S.rng, p);
     const br = bad ? c.roll.bad : c.roll.good;
     roll = { p, bad };
@@ -293,9 +315,10 @@ export function choose(S, choiceId) {
   checkVoice(S, parts.join('\n'), `${id}/${c.id}`, B);
 
   S.trail.push({
-    ev: id, t: S.scene.t, title: typeof ev.title === 'function' ? ev.title(S, B) : ev.title,
+    ev: id, t: S.scene.t, title, place, result: parts.join('\n\n'),
     chosen: c.id, options: view, roll,
   });
+  flushInbox(S);
   if (c.log) S.log.push({ t: S.scene.t, text: typeof c.log === 'function' ? c.log(S, B) : c.log });
   S.done[id] = true;
   S.lastDecisionT = S.t;

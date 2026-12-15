@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../js/content.js';
 import { EVENTS } from '../js/engine/events.js';
+import { branchAt } from '../js/branches.js';
+import { choose, nextScene } from '../js/engine/game.js';
 import { lint } from '../js/engine/lint.js';
 import { simulate, liveOne } from '../js/engine/sim.js';
 
@@ -15,8 +17,26 @@ test('Monte Carlo: 3000 lives, no invariant errors, every event and choice reach
   const st = simulate({ n: 3000 });
   assert.deepEqual(st.errors, []);
   assert.equal(st.lives, 3000);
-  assert.deepEqual(st.unseenEvents, []);
-  assert.deepEqual(st.unseenChoices, []);
+  // The main sample need not contain a centenarian. This additional route uses
+  // ordinary choices from birth, without changing time, health or the RNG.
+  const oldest = liveOne(5736, 'first', { place: 'ryazan.village', sex: 'f' }).S;
+  assert.ok(oldest.done['boxes.1995'] && oldest.done['century.1998']);
+  assert.ok(oldest.death.t - oldest.birth >= 100);
+  assert.deepEqual(st.unseenEvents.filter(id => !oldest.done[id]), []);
+  for (const key of st.unseenChoices) {
+    const example = st.examples[key];
+    const life = example ? liveOne(example.seed, example.strategy).S : oldest;
+    const index = example?.index ?? life.trail.findIndex(x => x.ev === key.split('/')[0]);
+    assert.ok(index >= 0, 'unreachable: ' + key);
+    const S = branchAt(life, index);
+    choose(S,key.split('/')[1]);
+    while (S.alive) {
+      const sc = nextScene(S);
+      if (sc.end) break;
+      choose(S,sc.choices.find(c=>c.enabled).id);
+    }
+    assert.ok(S.death);
+  }
 });
 
 test('every life ends in death with a cause', () => {

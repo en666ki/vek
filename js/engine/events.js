@@ -8,16 +8,20 @@ export const EVENTS = {};
 
 const KINDS = new Set(['key', 'pool', 'crisis', 'moment']);
 
+export const byKind = Object.fromEntries([...KINDS].map(k => [k, []]));
+
 export function EV(id, def) {
   if (EVENTS[id]) throw new Error(`event ${id} defined twice`);
   if (!KINDS.has(def.kind)) throw new Error(`event ${id}: unknown kind ${def.kind}`);
   EVENTS[id] = {
     id, once: def.kind !== 'crisis' && !def.cooldown, weight: 1, reads: [], writes: [], needs: [], ...def,
   };
+  byKind[def.kind].push(EVENTS[id]);
   return EVENTS[id];
 }
 
 export function clearEvents() {
+  for (const events of Object.values(byKind)) events.length = 0;
   for (const k of Object.keys(EVENTS)) delete EVENTS[k];
 }
 
@@ -51,6 +55,8 @@ export function bindRoles(S, ev) {
 }
 
 export function eligible(S, ev) {
+  if (ev.kind === 'moment' && S.place.startsWith('front.') && !ev.atFront &&
+      !ev.where?.some(p => placeMatches(p,S.place))) return false;
   if (ev.once && S.done[ev.id]) return false;
   if (ev.when && (S.t < ev.when.from || S.t >= ev.when.to)) return false;
   if (ev.where && !ev.where.some(p => placeMatches(p, S.place))) return false;

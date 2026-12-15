@@ -50,7 +50,7 @@ export function introText(S) {
   const deadSibs = sibs.filter(p => !p.alive);
 
   const lines = [];
-  lines.push(`Вы родились в ${month} 1898 года ${WHERE[o.place]}. Вас назвали ${S.hero.first}.`);
+  lines.push(`Вы родились в ${month} 1898 года ${WHERE[o.place]}.`);
   lines.push(`Отец, ${father.first}, ${trade(o)}. Мать, ${mother.first}, ${years(Math.floor(1906.5 - mother.born))} от роду, ${livingSibs.length > 3 ? 'не помнит дня, чтобы не была на ногах' : 'ведёт дом'}.`);
   if (livingSibs.length) {
     const list = livingSibs.map(p => `${p.sex === 'f' ? 'сестра' : 'брат'} ${p.first}`).join(', ');
@@ -59,11 +59,11 @@ export function introText(S) {
     lines.push('Вы у родителей один' + (f ? 'а' : '') + '.');
   }
   if (deadSibs.length) {
-    const names = deadSibs.map(p => p.first).join(' и ');
+    const names = new Intl.ListFormat('ru').format(deadSibs.map(p => p.first));
     lines.push(deadSibs.length === 1
       ? `${deadSibs[0].sex === 'f' ? 'Была ещё сестра' : 'Был ещё брат'}, ${names}, — ${deadSibs[0].sex === 'f' ? 'умерла' : 'умер'} во младенчестве. Мать поминает ${deadSibs[0].sex === 'f' ? 'её' : 'его'} каждый год.`
-      : `Были ещё ${names} — умерли во младенчестве. Так бывает почти в каждой семье, и об этом говорят тихо.`);
+      : `Были ещё ${names} — умерли во младенчестве. Их имена дома произносят тихо.`);
   }
   lines.push('Лето 1906 года. Вам восемь лет.');
-  return { title: fullName(S.hero), text: lines.join(' ') };
+  return { title: fullName(S.hero), text: [lines[0], lines.slice(1, -1).join(' '), lines.at(-1)].join('\n\n') };
 }

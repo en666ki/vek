@@ -28,7 +28,7 @@ function careChoices(cause, base, deathText) {
     { id: 'hospital', text: S => (army(S) ? 'Проситься в лазарет' : zemstvoHere(S) ? 'Везти в земскую больницу' : village(S) ? 'Везти в больницу в город' : 'В больницу'),
       roll: deadly(base * 0.75, cause, deathText, 'Фельдшер ругался, что поздно привезли, но выходили.') },
     { id: 'pray', text: S => `Звать ${faithWord(S)}, молиться`,
-      fx: S => { S.faith = Math.min(3, S.faith + 1); }, roll: deadly(base, cause, deathText, 'Отмолили. Так говорят.') },
+      fx: S => { S.faith = Math.min(3, S.faith + 1); }, roll: deadly(base, cause, deathText, 'Долго лежали без сна. К рассвету жар спал.') },
     { id: 'home', text: S => (army(S) ? 'Отлёживаться в обозе' : 'Отлёживаться дома, травами'), roll: deadly(base, cause, deathText) },
   ];
 }
@@ -46,7 +46,7 @@ EV('crisis.illness.adult', {
   title: 'Болезнь',
   reads: ['wealth', 'faith'], writes: ['alive', 'death', 'health', 'wealth', 'faith'],
   text: S => (S.health <= 2
-    ? 'Опять скрутило — третий раз за год. Работать не можете, а работать надо.'
+    ? 'С утра не подняться с постели. Работать не можете, а работать надо.'
     : 'Простыли на работе. Кашель с кровью, ночью жар. Соседи шепчутся: чахотка.'),
   choices: careChoices('illness', 0.35, 'Болезнь взяла своё.'),
 });
@@ -55,7 +55,7 @@ EV('crisis.illness.elder', {
   kind: 'crisis', cause: 'illness', age: [50, 64],
   title: 'Сердце',
   reads: ['wealth', 'faith'], writes: ['alive', 'death', 'health', 'wealth', 'faith'],
-  text: 'Схватило за грудиной так, что сели прямо на улице. Говорят — грудная жаба.',
+  text:S=>S.done['crisis.illness.elder']?'На лестнице снова пришлось остановиться. Вы уже знаете, сколько ступенек осталось до площадки.':'Схватило за грудиной так, что сели прямо на улице. Говорят — грудная жаба.',
   choices: careChoices('illness', 0.35, 'Сердце не выдержало.'),
 });
 
@@ -63,7 +63,7 @@ EV('crisis.oldage', {
   kind: 'crisis', cause: 'oldage', age: [65, 120],
   title: 'Старость',
   reads: ['people.*'], writes: ['alive', 'death', 'faith'],
-  text: S => `Вам ${ageAt(S)}. Ноги не держат, и вы это знаете. ${Object.values(S.people).some(p => p.alive && p.rel === 'child') ? 'Дети приезжают по очереди и говорят с вами громко, как с глухим.' : 'Из своих никого не осталось рядом.'}`,
+  text: S => `Вам ${ageAt(S)}. ${has(S,'bundle')?'На тумбочке лежит узелок со старыми бумагами.':has(S,'played')?'На тумбочке забыли кассету.':'На тумбочке остыл чай.'} ${Object.values(S.people).some(p => p.alive && p.place === S.place && ['spouse','child','sibling'].includes(p.rel)) ? 'За дверью шепчутся свои. Ступают тихо, обходят скрипучую половицу.' : 'В коридоре слышны шаги. У вашей двери они замедляются и снова идут дальше.'}`,
   choices: [
     { id: 'family', text: 'Собрать своих, сказать, что хотели',
       when: S => Object.values(S.people).some(p => p.alive && p.place === S.place && ['spouse', 'child', 'sibling'].includes(p.rel)),
@@ -71,10 +71,12 @@ EV('crisis.oldage', {
       result: S => `Пришли все, кто был рядом: ${Object.values(S.people).filter(p => p.alive && p.place === S.place && ['spouse', 'child', 'sibling'].includes(p.rel)).map(p => p.first).join(', ')}. Вы сказали, что хотели. Не всё.` },
     { id: 'faith', text: S => `Позвать ${faithWord(S)}`,
       fx: S => { S.faith = 3; die(S, 'oldage', 'Умерли с молитвой.'); },
-      result: S => (S.t > 1930 && S.t < 1990 ? 'Пришёл тайком, к ночи, без облачения. Прочитал что положено. Ушёл до света.' : 'Пришёл, прочитал что положено. Вы слушали и не боялись.') },
+      result: S => (S.t > 1930 && S.t < 1990 && ['ryazan','volga','spb','siberia','moscow','kiev','poltava'].includes(S.place.split('.')[0]) ? 'Пришёл тайком, к ночи, без облачения. Прочитал что положено. Ушёл до света.' : 'Пришёл, прочитал что положено. Вы слушали и не боялись.') },
     { id: 'remember', text: 'Перебрать старые письма и карточки',
       fx: S => die(S, 'oldage', 'Умерли над старыми письмами.'),
-      result: S => `Карточки, письма, справки. Половины людей на них никто, кроме вас, уже не помнит. ${S.log.length ? 'Вспоминается почему-то не главное.' : ''}`.trim() },
+      result: S => has(S,'original') ? 'Старая плёнка остановилась. Последнее, что было на ней слышно, — ваш смех.' :
+        has(S,'confided') ? 'Между карточками нашёлся лист с вопросами. На все вы успели ответить.' :
+        'Между бумагами — обрывок календаря. На нём карандашом выведено одно слово: «'+S.hero.first+'».' },
     { id: 'alone', text: 'Никого не звать',
       fx: S => die(S, 'oldage', 'Умерли тихо, никого не потревожив.'),
       result: 'Вы лежите и слушаете, как за стеной живут другие. Это не страшно.' },
@@ -124,16 +126,18 @@ EV('crisis.famine', {
   kind: 'crisis', cause: 'famine',
   title: 'Голод',
   reads: ['wealth'], writes: ['alive', 'death', 'health', 'wealth', 'record'],
-  text: S => `Хлеба нет с осени. Едят лебеду, кору, жмых. ${S.t < 1923 ? 'Говорят, американцы открыли столовые для детей.' : 'Из села без справки не выпускают.'}`,
+  text: S => `Хлеба нет с осени. Едят лебеду, кору, жмых. ${S.t < 1923 ? 'Говорят, американцы открыли столовые для детей.' : 'Последние вещи уже отнесли на базар.'}`,
   choices: [
-    { id: 'cow', text: 'Резать последнюю скотину', req: S => S.wealth >= 1 || 'скотины не осталось',
+    { id: 'cow', text: 'Резать последнюю скотину', when: village, req: S => S.wealth >= 1 || 'скотины не осталось',
       fx: S => { S.wealth -= 1; }, roll: deadly(0.1, 'famine', 'Не хватило и этого.') },
+    { id: 'share', text: 'Сложить припасы с соседями и варить на всех',
+      roll: deadly(S => has(S, 'reserve') || has(S, 'fed') ? 0.05 : has(S, 'sharedTable') ? 0.08 : 0.19, 'famine', 'На всех не хватило.', 'По очереди ходили за водой. Миску выскребали деревянной ложкой до бела.') },
     { id: 'beg', text: 'Менять вещи на хлеб, ходить по дворам', roll: deadly(0.3, 'famine', 'Вас нашли на дороге весной.') },
-    { id: 'glean', text: 'Ночью резать колоски на колхозном поле', when: S => S.t >= 1932,
+    { id: 'glean', text: 'Ночью резать колоски на колхозном поле', when: S => village(S) && S.t >= 1932,
       roll: { p: 0.3,
         good: { fx: S => { S.health = Math.max(1, S.health - 1); }, text: 'Не поймали. Дотянули до нового хлеба.' },
-        bad: { fx: S => { S.record.push({ t: S.t, article: 'постановление 7 августа 1932', term: 10 }); S.health = Math.max(1, S.health - 1); },
-          text: 'Объездчик поймал с мешочком колосков. Закон седьмого-восьмого.' } } },
+        bad: { fx: S => { S.record.push({ t: S.t, article: 'подозрение в хищении зерна', term: 0 }); S.health = Math.max(1, S.health - 1); },
+          text: 'Составили протокол. До суда дело не дошло, но фамилия осталась в книге.' } } },
     { id: 'go', text: 'Уйти туда, где есть хлеб', when: S => S.t < 1932,
       roll: deadly(0.22, 'famine', 'Не дошли.', 'Дошли и вернулись, когда отпустило.') },
   ],
@@ -189,7 +193,7 @@ EV('crisis.civilbattle', {
   reads: ['service', 'flags.*'], writes: ['alive', 'death', 'health', 'service', 'roles', 'flags.*', 'place'],
   text: S => {
     const a = S.service.find(s => s.to == null)?.army;
-    return `${has(S, 'civilVeteran') ? 'Опять бой.' : 'Первый бой этой войны.'} С той стороны — ${enemyOf(S, a).word}. Патронов по обойме на человека, пушка одна на полк. Свои и чужие одеты одинаково — отличают по лентам и погонам.`;
+    return `${has(S, 'civilVeteran') ? 'Опять бой.' : 'Первый бой этой войны.'} С той стороны — ${enemyOf(S, a).word}. ${has(S, 'civilVeteran') ? 'За рекой остался обоз. В суматохе потерялся паренёк, с которым вы делили хлеб. Никто даже фамилии его не знает.' : 'Свои и чужие одеты одинаково. Вы впервые разбираете в криках с той стороны каждое слово.'}`;
   },
   choices: [
     { id: 'attack', text: 'Подняться в атаку вместе со всеми',
