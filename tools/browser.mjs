@@ -21,6 +21,14 @@ try {
     await fits();
     await p.click('#go');
     await p.click('#start');
+    const school=p.locator('#scene [data-art="ryazan-1906"]');
+    const untouched=await p.evaluate(()=>localStorage.getItem('vek.save.v2'));
+    if(width===375)await school.tap();else await school.press('Enter');
+    await p.locator('.viewer img').evaluate(img=>img.decode());
+    assert.equal(await p.locator('.viewer img').evaluate(img=>img.naturalWidth),1536);
+    await fits();
+    await p.keyboard.press('Escape');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('vek.save.v2')),untouched);
     const relative=p.locator('.pn-people [data-person]').first();
     await relative.hover();
     assert.match(await p.innerText('.bio'),/отец/);
@@ -57,6 +65,9 @@ try {
     assert.equal(scene,await p.innerText('#scene'));
     await p.click('#journal');
     assert.match(await p.innerText('dialog'),/земскую/);
+    await p.locator('dialog .result [data-art="ryazan-1906"]').click();
+    await p.click('.viewer button');
+    assert.ok(await p.isVisible('#app dialog[open]'));
     await p.click('#close');
     let retained=false;
     const viewed=new Set();
