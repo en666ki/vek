@@ -66,7 +66,7 @@ try {
         if(await p.isVisible('#skip'))await p.locator('#skip').evaluate(b=>b.click());
         if(await p.isVisible('#again'))break;
         await fits();
-        for(const [id,pixels] of [['school',1200],['station',908]]){
+        for(const [id,pixels] of [['school',1200],['station',908],['parcel',764]]){
           const box=p.locator('#things [data-photo='+id+']');
           if(!viewed.has(id) && await box.count()){
             await box.locator('summary').click();
@@ -135,11 +135,18 @@ try {
     assert.equal(await p.locator('#new-rules').count(),0);
     assert.ok(!new URL(p.url()).searchParams.has('rng'));
     await p.reload();
-    assert.ok(viewed.has('school') && viewed.has('station'),'historical inserts missing');
+    assert.ok(viewed.has('school') && viewed.has('station') && viewed.has('parcel'),'historical inserts missing');
     assert.ok(retained,'did not exercise repeat decisions within one year');
     assert.equal(await p.locator('[data-book]').count(),1);
     await p.locator('[data-book]').first().click();
     assert.equal(await p.locator('.taken').first().innerText(),archived);
+    await p.click('#journal');
+    const sheet=p.locator('dialog [data-photo=parcel]');
+    await sheet.locator('summary').click();
+    assert.match(await sheet.innerText(),/Олег Бернгард/);
+    assert.notEqual(await sheet.locator('img').evaluate(img=>getComputedStyle(img).filter),'none');
+    assert.equal(await sheet.locator('figure > a').getAttribute('href'),'assets/posters/tagil-parcel-1942.jpg');
+    await p.click('#close');
     assert.equal(await p.locator('#save-life').count(),0);
     assert.equal(await p.locator('[data-compare]').count(),0);
     await p.click('#expand');

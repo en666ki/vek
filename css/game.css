@@ -179,7 +179,11 @@ button.person{display:inline}
 .bio div:nth-child(2){font:14px/1.35 var(--label);color:var(--muted);margin:2px 0 10px}
 .archive-photo{margin:14px 0;color:var(--green)}
 .archive-photo figure{margin:10px 0}
-.archive-photo img{display:block;width:100%;height:auto}
+.archive-photo img{display:block;width:100%;height:auto;cursor:zoom-in}
+.archive-photo[data-photo="technical"] img{filter:brightness(1.012) contrast(1.055) saturate(1.035)}
+.archive-photo[data-photo="clothing"] img{filter:brightness(1.014) contrast(1.045) saturate(.97)}
+.archive-photo[data-photo="parcel"] img{filter:brightness(1.006) contrast(1.105) saturate(.965)}
+.archive-photo[data-photo="dnieper"] img{filter:brightness(1.01) contrast(1.045) saturate(1.075)}
 .archive-photo figcaption{font:14px/1.45 var(--label);color:var(--muted);margin:7px 0}
 .archive-photo a{color:var(--green)}
 #from-birth{color:var(--green);text-underline-offset:.2em}

@@ -7,6 +7,7 @@ import { createLife, fullName, ageAt } from './engine/state.js';
 import { flow, choose, fmtDate, render } from './engine/game.js';
 import { voiceConfig } from './engine/voice.js';
 import { placeTitle } from './data/world.js';
+import { postersFor } from './data/posters.js';
 import { checkState } from './engine/invariants.js';
 import { panelHTML, years } from './panel.js';
 import { introText } from './intro.js';
@@ -141,9 +142,15 @@ function archiveImages() {
     text:'Ленинград. Посадка в поезд на Финляндском вокзале. Март 1942 года. Георгий Коновалов, ТАСС.',
     link:'https://goskatalog.ru/portal/#/collections?id=25341900',
   });
-  return pictures.map(x=>'<details class="archive-photo" data-photo="'+x.id+'"><summary>Снимок эпохи · '+x.title+'</summary><figure>'+
-    '<img src="assets/'+x.file+'" width="'+x.size[0]+'" height="'+x.size[1]+'" loading="lazy" alt="'+x.alt+'">'+
-    '<figcaption>'+x.text+' <a href="'+x.link+'" target="_blank" rel="noopener noreferrer">Источник снимка</a></figcaption></figure></details>').join('');
+  return pictures.map(x=>archiveSheet(x,false)).join('')+postersFor(S).map(x=>archiveSheet(x,true)).join('');
+}
+function archiveSheet(x,poster){
+  const src=(poster?'assets/posters/':'assets/')+x.file;
+  const kind=poster?'Плакат':'Снимок эпохи';
+  return '<details class="archive-photo" data-photo="'+x.id+'"><summary>'+kind+' · '+esc(x.title)+'</summary><figure>'+
+    '<a href="'+src+'" target="_blank" rel="noopener" title="Открыть оригинал в полном размере">'+
+    '<img src="'+src+'" width="'+x.size[0]+'" height="'+x.size[1]+'" loading="lazy" alt="'+esc(x.alt)+'"></a>'+
+    '<figcaption>'+esc(x.text)+' <a href="'+x.link+'" target="_blank" rel="noopener noreferrer">Источник</a></figcaption></figure></details>';
 }
 function summary(){
   const items=keepsakes(S);
