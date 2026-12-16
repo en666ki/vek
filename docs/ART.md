@@ -44,3 +44,53 @@ Illustrate a particular scene, dated report or consequence. A year alone never s
 Nine fictional studies from the two ImageGen reviews use the original 1536 × 1024 compositions, encoded as WebP. Preserve the PNGs and prompts in their review sets. The four documentary posters keep their original scans and credits. Load only relevant artwork, reserve its aspect ratio, allow expansion without spending a choice and resume the same clock state on close.
 
 Acceptance covers positive and negative routes, original and branched lives, unchanged random draws, keyboard and touch, in-context diary entries, intact poster lettering, and narrow and wide layouts. An unavailable file must leave the narrative and choices usable.
+
+## Additional illustrated routes
+
+The art catalogue uses event IDs, recorded locations, the choices offered at the time and, for consequences only, the choice taken. Match a feed item by its recorded event ID even when a change of government delivered it as a power notice. Never infer eligibility from a Russian title or from the final state.
+
+| Scene | Positive route | Counterexample |
+| --- | --- | --- |
+| Red ribbons | Petrograd, February Revolution | News of the abdication in a village or at the front |
+| Grain requisition | Ryazan or Poltava village | Volga colony, Siberian homestead |
+| Embarkation | A passenger ship is offered at the end of White service in the south | Retreat across Baikal. The image must precede the choice |
+| The register | The Soviet investigation in winter 1937 | An interview about rehabilitation in 1956 |
+| Tape | A Soviet city family recording in 1968 | A rural home or a family in exile |
+| Lessons in the shtetl | Fastov market for errands, study hall for the yeshiva episode | Other towns and other apprenticeships |
+| Refugees | People crossing the Vistula in Warsaw, a factory in Riga | Volhynian deportation |
+| October morning | Petrograd tram and wall notices in the feed | Fighting in Moscow |
+| Eastward retreat | Only a soldier offered the Baikal route | Crimea or internment in Poland |
+| Dictation | The option to write for a stranger exists | A learner taking an evening class |
+| First payday | After agreeing to stand surety | Before the agreement or declining it |
+| Station in the rear | Factory equipment arriving in Siberia | The existing Moscow poster |
+| Return train | An evacuee offered a ticket back in 1945 | A deportee under restrictions |
+| House number | The old photograph can be copied in 1947 | Packing something else |
+| Warsaw passage | After tracing the former route with a pupil | Declining or teaching another skill |
+| Carbon copy | The signed response on selected Soviet routes | Silence or an exile's property claim |
+| Newspapers | A city street in the USSR | A village or an emigrant paper |
+| The window | Asking for the childhood house on the centenary sheet | Dictating a name instead |
+
+### Reading the catalogue
+
+The second set adds 47 fictional works to the nine earlier studies and four sourced posters. The two archive photographs remain separate. Art with a photographic appearance is still marked as generated in the viewer. Use the original local scans and credits for historical documents.
+
+The filename year is a production reference. The displayed date always comes from the actual life. A pool event may occur in different years. The gallery numbering is stable across reviews.
+
+| Review numbers | Material |
+| --- | --- |
+| 14–18 | Five turning points from the revolutions to a family tape |
+| 19–25 | Childhood, migration, education, work |
+| 26–32 | Mobilization, displacement, revolution, rural Latvia |
+| 33–39 | Civil War, migration and the early Soviet bureaucracy |
+| 40–46 | Party, collectivization, letters, evacuation and return |
+| 47–53 | Tracing neighbours, housing, teaching and photography |
+| 54–60 | Local memory, family recordings and the centenary |
+
+Keep the WebP files in `assets/scenes`. The external review set holds the full PNGs, generation briefs and screenshots. Entries in `js/data/plates.js` use the following rules.
+
+- `scene` uses the address before a choice. An optional `offered` ID must be available to the player. A disabled option does not count.
+- `result` requires an exact `chosen` ID. It uses the original trail entry even if the outcome moved the person.
+- `feed` reads a moment or power change with its own address. Historical news retains its own source-based selector.
+- Never infer an address from the current location if an older save lacks one. An absent match leaves plain text.
+
+Run `node --test tests/illustrations.test.js` for asset validation, real births, diary replay and forks. The expected set includes every catalogue ID. Run `npm run test:browser` against the local game for keyboard, touch and saved-life checks. Check the images alongside each passage before merging.
