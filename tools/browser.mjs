@@ -152,6 +152,18 @@ try {
     await p.locator('[data-book]').first().click();
     assert.equal(await p.locator('.taken').first().innerText(),archived);
     await p.click('#journal');
+    // Both the earlier decision and its later outcome must survive a move,
+    // a save and a reload. Opening an illustration must keep the diary open.
+    for(const id of ['rollcall-1914','surety-1928']){
+      const plate=p.locator('dialog .result [data-art="'+id+'"]').first();
+      if(width===375)await plate.tap();else await plate.press('Enter');
+      const img=p.locator('.viewer figure[data-art="'+id+'"] img');
+      await img.evaluate(el=>el.decode());
+      assert.deepEqual(await img.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[1536,1024]);
+      await fits();
+      await p.keyboard.press('Escape');
+      assert.ok(await p.isVisible('#app dialog[open]'));
+    }
     const sheet=p.locator('dialog [data-photo=parcel]');
     await sheet.locator('summary').click();
     assert.match(await sheet.innerText(),/Олег Бернгард/);
