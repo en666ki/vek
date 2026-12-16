@@ -3,7 +3,7 @@
 
 import { NAMES, femSurname, infantMortality, birthsRange } from '../data/origins.js';
 import { BIRTH_YEAR, START_T, PLACES } from '../data/world.js';
-import { makeRng, next, int, pick, chance } from './rng.js';
+import { makeRng, next, int, pick, chance, stream } from './rng.js';
 import { sampleOrigin } from './origin.js';
 
 export class InvariantError extends Error {}
@@ -29,28 +29,46 @@ export function familiarName(S,p) {
   return others.some(q=>q!==p && q.first===p.first) ? fullName(p) : p.first;
 }
 
-// Members of one family do not share a first name. (A dead child's name was sometimes given
-// again, but on screen two identical names read as a bug, so the engine avoids it.)
-function uniqueName(S, eth, sex, surname) {
-  const taken = new Set([S.hero.first, ...Object.values(S.people).map(p => p.first)]);
+const familyRoles = new Set(['father','mother','sibling','spouse','child']);
+
+// Avoid duplicate names within the household, including deceased siblings.
+// The first family is shared by all branches. Later friends may be namesakes.
+function uniqueName(S, eth, sex, surname, rng, rel) {
+  const family = Object.values(S.people).filter(p => {
+    if (S.rng) return true;
+    const atBirth = p.rel === 'father' || p.rel === 'mother' || (p.rel === 'sibling' && p.born < START_T);
+    return atBirth || (familyRoles.has(rel) && familyRoles.has(p.rel));
+  });
+  const taken = new Set([S.hero.first, ...family.map(p => p.first)]);
   for (let i = 0; i < 20; i++) {
-    const n = nameFor(S.rng, eth, sex, surname);
+    const n = nameFor(rng, eth, sex, surname);
     if (!taken.has(n.first)) return n;
   }
-  return nameFor(S.rng, eth, sex, surname);
+  return nameFor(rng, eth, sex, surname);
 }
 
 export function addPerson(S, rel, sex, born, extra = {}) {
   return npc(S, rel, sex, born, extra);
 }
 
+function encounterId(S, rel, source) {
+  // During birth both versions use the original names and family numbering.
+  if (S.rng) return `${rel}${Object.keys(S.people).length}`;
+  const base = [rel, source, S.place, S.t].join('_').replaceAll('.', '-');
+  let id = base;
+  for (let n = 2; S.people[id]; n++) id = base + '_' + n;
+  return id;
+}
+
 function npc(S, rel, sex, born, extra = {}) {
-  const id = `${rel}${Object.keys(S.people).length}`;
+  const id = encounterId(S, rel, S.scene?.ev || extra.source || 'other');
+  const rng = S.rng || stream(S, 'person', id);
   const eth = extra.ethnicity || S.origin.ethnicity;
+  const surname = extra.surname || (extra.stranger ? pick(rng, NAMES[eth].sur) : S.surname);
   const p = {
     id, rel, sex, born,
     met: { t: S.t, place: S.place, ev: S.scene?.ev || null, rel },
-    ...uniqueName(S, eth, sex, extra.surname || (extra.stranger ? pick(S.rng, NAMES[eth].sur) : S.surname)),
+    ...uniqueName(S, eth, sex, surname, rng, rel),
     alive: true, died: null, cause: null, place: S.place,
     knows: [], attitude: rel === 'father' || rel === 'mother' ? 1 : 0, flags: {},
   };
@@ -86,13 +104,16 @@ function makeFamily(S) {
   }
 }
 
-export function createLife(seed, locks = {}) {
+export const CURRENT_RULES = 2;
+
+export function createLife(seed, locks = {}, version = CURRENT_RULES) {
+  if (![1, CURRENT_RULES].includes(version)) throw new InvariantError('Unknown rules version');
   const rng = makeRng(seed);
   const origin = sampleOrigin(rng, locks);
   const pool = NAMES[origin.ethnicity];
   const surname = pick(rng, pool.sur);
   const S = {
-    v: 1, seed, rng,
+    v: version, seed, rng,
     t: START_T, birth: BIRTH_YEAR + next(rng) * 0.49, // born Jan–Jun: 8 years old in July 1906
     alive: true, death: null,
     origin, surname,
@@ -108,6 +129,7 @@ export function createLife(seed, locks = {}) {
     inbox: [], known: [], knownDeaths: {}, feed: [], momentLast: {}, lastDecisionT: START_T,
   };
   makeFamily(S);
+  if (version !== 1) delete S.rng;
   return S;
 }
 

@@ -7,7 +7,7 @@ A player who explored a fork can inspect the completed paths side by side. Use t
 | Situation | Expected behaviour |
 | --- | --- |
 | First completion or an unfinished fork | Explain how to visit a different choice. Offer no hypothetical outcome. |
-| Same name, another seed or different origin | Exclude the unrelated life. |
+| Same name, another seed, different origin or different rules version | Exclude the unrelated life. |
 | Identical choices and outcome history | Do not offer the same route twice. |
 | Prefix text, location, roll or timing has changed since an old build | Do not claim two unrelated scenes are a common fork. Keep the saved story readable. |
 | Different choice in a shared scene | Require both options to be available in both records. Show that pair first. |
@@ -35,4 +35,6 @@ The end screen keeps up to twelve recent completions in memory. Selecting an alt
 
 ## Reviewed example
 
-Seed 6 with St Petersburg and female locked reaches the 1959 rota. Taking the first answer throughout retains the joint project. Replaying from 1959 with the second answer and then taking the first available option leaves the two portraits instead. A third route starts with paid work in 1952. Tested the selector and archive preservation at 375 and 1280 pixels.
+Under the original rules, seed 6 with St Petersburg and female locked reaches the 1959 rota. Taking the first answer throughout retains the joint project. Replaying from 1959 with the second answer and then taking the first available option leaves the two portraits instead. A third route starts with paid work in 1952. Tested the selector and archive preservation at 375 and 1280 pixels.
+
+Under [version 2](CHANCE.md), seed 23 with the same filters exercises both film outcomes. The browser check also uses seed 243. It reloads at the 1912 fever, takes home care, reopens the same decision to call the doctor and compares both completed lives. The saved incident month survives the reload.

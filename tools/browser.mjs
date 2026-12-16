@@ -41,8 +41,14 @@ try {
     await p.click('#skip');
     const scene=await p.innerText('#scene');
     const bookmark=await p.evaluate(()=>localStorage.getItem('vek.save.v2'));
+    assert.equal(JSON.parse(bookmark).v,2);
     await p.goto(url+'?start=1&place=spb.city&sex=f');
     assert.match(await p.innerText('.intro'),/Василиса/);
+    const original=await p.innerText('.intro h1');
+    await p.click('#new-rules');
+    assert.equal(await p.innerText('.intro h1'),original);
+    assert.equal(await p.locator('#new-rules').count(),0);
+    await fits();
     assert.equal(await p.evaluate(()=>localStorage.getItem('vek.save.v2')),bookmark);
     await p.reload();
     await p.click('#go');
@@ -121,9 +127,13 @@ try {
     assert.equal(await p.evaluate(()=>localStorage.getItem('vek.archive.1')),null);
     assert.ok(await p.isVisible('#keep'));
     const link=await p.locator('#from-birth').getAttribute('href');
-    assert.ok(link.includes('start=15') && !link.includes('trail'));
+    assert.ok(link.includes('start=15') && link.includes('rng=2') && !link.includes('trail'));
     await p.click('#keep');
     const archived=await p.locator('.taken').first().innerText();
+    await p.goto(new URL(link,url).href);
+    assert.match(await p.innerText('.intro'),/Фёдор/);
+    assert.equal(await p.locator('#new-rules').count(),0);
+    assert.ok(!new URL(p.url()).searchParams.has('rng'));
     await p.reload();
     assert.ok(viewed.has('school') && viewed.has('station'),'historical inserts missing');
     assert.ok(retained,'did not exercise repeat decisions within one year');
@@ -141,12 +151,51 @@ try {
     await p.close();
     console.log('Passed browser, archive and replay at '+width+'px');
   }
+  // A real version 2 branch. The bookmark holds the incident month across
+  // a reload and the comparison shows a different result of the same fever.
+  {
+    const p=await browser.newPage({viewport:{width:375,height:815}});
+    p.on('pageerror',err=>errors.push(err.message));
+    p.on('console',m=>{if(['warning','error'].includes(m.type()))errors.push(m.text());});
+    p.setDefaultTimeout(5000);
+    await p.goto(url+'?start=243&place=spb.city&sex=f&rng=2');
+    assert.match(await p.innerText('.intro'),/Евдокия/);
+    await p.click('#start');
+    for(let i=0;i<4;i++) {
+      await p.locator('[data-c]:enabled').first().evaluate(b=>b.click());
+      await p.click('#skip');
+    }
+    const incident=()=>p.evaluate(()=>JSON.parse(localStorage['vek.save.v2']).scene.incident);
+    const month=await incident();
+    assert.ok(Number.isInteger(month));
+    await p.reload();
+    await p.click('#cont');
+    assert.equal(await incident(),month);
+    await p.click('[data-c=home]');
+    assert.match(await p.innerText('.epilogue'),/1912/);
+    await p.click('#decline');
+    await p.locator('[data-i="4"][data-alt=doctor]').evaluate(b=>b.click());
+    for(let i=0;i<80;i++) {
+      if(await p.isVisible('#skip'))await p.locator('#skip').evaluate(b=>b.click());
+      if(await p.isVisible('#again'))break;
+      await p.locator('[data-c]:enabled').first().evaluate(b=>b.click());
+    }
+    assert.match(await p.innerText('.epilogue'),/1968/);
+    await p.locator('.compare-entry button').click();
+    const comparison=await p.innerText('dialog.parallel');
+    for(const text of ['Горячка','1912','1968','доктора','травами'])assert.ok(comparison.includes(text),text);
+    await p.close();
+    console.log('Verified the two outcomes of Evdokia’s fever from the same bookmark');
+  }
   for(const [query,role] of [['1&place=spb.city&sex=f','НКВД'],['15&place=ryazan.village&sex=m','райкоме']]){
     const p=await browser.newPage();
     p.on('pageerror',err=>errors.push(err.message));
     p.setDefaultTimeout(5000);
     await p.goto(url+'?start='+query);
     await p.click('#start');
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('vek.save.v2')).v),1);
+    await p.reload();
+    await p.click('#cont');
     for(let n=0;n<100;n++){
       if(await p.isVisible('#skip'))await p.locator('#skip').evaluate(b=>b.click());
       if(await p.isVisible('#again'))break;

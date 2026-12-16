@@ -2,7 +2,7 @@
 import { addRole, hasRole, jewish, male, powerHere, soviet, village } from './helpers.js';
 import { addPerson, die, has, moveTo, npcDie, region, setFlag } from '../engine/state.js';
 import { queueDeath } from '../engine/knowledge.js';
-import { chance } from '../engine/rng.js';
+import { chance, stream } from '../engine/rng.js';
 import { closest, earn, key, rest } from './adult.js';
 
 const poland = S => ['warsaw','lodz'].includes(region(S));
@@ -142,7 +142,7 @@ function deport(S) {
 
 function hunted(S, p) {
   for (const person of localKin(S)) {
-    if (!chance(S.rng,p)) continue;
+    if (!chance(stream(S, 'persecution', person.id), p)) continue;
     npcDie(S,person.id,'persecution');queueDeath(S,person);
   }
 }

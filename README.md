@@ -44,6 +44,7 @@ The browser check uses isolated contexts at 375 and 1280 pixels. It exercises th
 
 - [Playthrough audit and before/after metrics](docs/AUDIT.md)
 - [Mechanics and state](docs/DESIGN.md)
+- [Chance, versioned replays and paired checks](docs/CHANCE.md)
 - [Content review and acceptance rules](docs/CONTENT.md)
 - [Historical sources and open questions](docs/HISTORY.md)
 
@@ -51,14 +52,24 @@ Historical events serve as constraints on fictional biographies. Risk weights ar
 
 ## Reproducible starting draws
 
-With the local server running, open a birth preview. The links supply the seed and two filters. They never choose an action. In this content version, selecting the first available option at every decision reproduces these two browser checks.
+Each press of «Родиться» draws a new seed. A starting link recreates one birth. It contains no choices. With the same game version, seed, origin and choices, the same history plays again. The speed controls and saving have no effect on the outcome.
+
+New games and links with `rng=2` use separate draws for each person and risk. Decisions can change where someone lives, who helps, or whether the same illness proves fatal. Adding a friend no longer changes when an unrelated brother dies in another city.
+
+- [Evdokia Ermakova, St Petersburg](http://127.0.0.1:8932/?start=243&place=spb.city&sex=f&rng=2). Take the first available answer four times. At «Горячка» in July 1912, compare home care with calling the doctor. You can reopen this choice from the final tree.
+- [Alexei Sorokin, Ryazan](http://127.0.0.1:8932/?start=16&place=ryazan.village&sex=m&rng=2). Take the first available answer apart from the two alternatives to try at «На чёрный день» in 1932. Look for the changed offer the following spring and the same letter from Moscow.
+- [Priska Kravchenko, Poltava](http://127.0.0.1:8932/?start=1&place=poltava.village&sex=f&rng=2). Follow the first answers. Try staying in 1922 instead of leaving for Siberia. Compare illnesses and local reports in 1932–33.
+
+### Original starting links
+
+Bookmarks, saved lives and unversioned links preserve the original sequence. Press «Жить» on these links for the original version. «Та же семья, новые правила» previews the same birth under version 2. Compare branches only within one version. In the following two examples, take the first available option at every decision.
 
 - [Vasilisa, St Petersburg](http://127.0.0.1:8932/?start=1&place=spb.city&sex=f) takes a provincial Cheka clerical job in 1921, stays on through the OGPU transition and accepts an NKVD posting in 1934.
 - [Fyodor, Ryazan](http://127.0.0.1:8932/?start=15&place=ryazan.village&sex=m) applies to the party in 1925, becomes a member in 1927 and moves to salaried district committee work in 1929.
 
 The end screen includes a link for replaying a birth without publishing any decisions. The local archive stays in the original browser. An earlier build may draw a different route from the same seed. For constraints, test cases and credits see [the second review](docs/PATHS.md) and [documentary material](docs/ART.md).
 
-### Postwar playthroughs
+### Postwar playthroughs under the original rules
 
 Open a starting draw and press «Жить» to replace the current bookmark. These choices reproduce the checked examples on the current version.
 

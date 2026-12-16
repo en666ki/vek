@@ -146,7 +146,7 @@ test('an in-world biography does not know of a death before the news arrives',()
 });
 
 test('full lives demonstrate both the appointment and an alternative history',()=>{
-  const {S}=liveOne(1,'first',{place:'spb.city',sex:'f'});
+  const {S}=liveOne(3,'first',{place:'spb.city',sex:'f'});
   assert.deepEqual(S.office.stages.map(x=>x.agency),['cheka','ogpu','nkvd']);
   assert.ok(S.office.until && S.party.admitted);
   const alternative=branchAt(S,S.trail.findIndex(x=>x.ev==='office.1921'));

@@ -105,7 +105,7 @@ test('a picture can survive the pupil. A photograph cannot be invented or used t
 });
 
 test('replay of a complete life follows only the recorded cause and stops at the last actual choice',()=>{
-  const {S}=liveOne(10207,'first',{place:'ryazan.village',sex:'f'});
+  const {S}=liveOne(6,'first',{place:'ryazan.village',sex:'f'});
   const path=threads(S).find(r=>r.label==='По четвергам');
   assert.deepEqual(path.indices.map(i=>S.trail[i].ev),
     ['party.1929','apprentice.1952','keys.1959','parcel.1963','museum.1976']);
@@ -133,7 +133,7 @@ test('a lost roll cannot be credited as training, and a declined placement has n
 });
 
 test('the 1961 neighbour can return at 31, receive the key and add his own voice',()=>{
-  const {S}=liveOne(2,'last',{place:'spb.city',sex:'f'});
+  const {S}=liveOne(5,'last',{place:'spb.city',sex:'f'});
   const p=S.people[S.flags.keyHolder];
   assert.ok(p.flags.sky && p.flags.hasKey && p.flags.onTape);
   assert.match(biography(S,p).join(' '),/голос остался/);
@@ -146,7 +146,7 @@ test('the 1961 neighbour can return at 31, receive the key and add his own voice
 });
 
 test('the key is personal and never summons a missing neighbour',()=>{
-  const life=liveOne(2,'last',{place:'spb.city',sex:'f'}).S;
+  const life=liveOne(5,'last',{place:'spb.city',sex:'f'}).S;
   for(const away of ['death','moved']) {
     const S=branchAt(life,life.trail.findIndex(x=>x.ev==='copy.1984'));
     const p=S.people[S.flags.keyHolder];
@@ -159,7 +159,7 @@ test('the key is personal and never summons a missing neighbour',()=>{
 });
 
 test('a joint portrait cannot be attributed to the child with the same first name',()=>{
-  const {S}=liveOne(6,'first',{place:'spb.city',sex:'f'});
+  const {S}=liveOne(5,'first',{place:'spb.city',sex:'f'});
   const T=branchAt(S,S.trail.findIndex(x=>x.ev==='keys.1959'));
   const student=pupil(T);
   assert.ok(Object.values(T.people).some(p=>p.rel==='child' && student.first===p.first));
@@ -168,8 +168,8 @@ test('a joint portrait cannot be attributed to the child with the same first nam
 
 test('all eight kinds can be taken from birth through the exhibition with normal game rules',()=>{
   const routes={
-    visits:[50,'first'], bench:[50,'first'], requests:[56,'first'], school:[75,'last'],
-    platform:[105,'last'], stage:[121,'random'], courtyard:[378,'last'], table:[1441,'random'],
+    visits:[29,'first'], bench:[23,'first'], requests:[23,'first'], school:[6,'last'],
+    platform:[244,'random'], stage:[88,'random'], courtyard:[474,'last'], table:[550,'random'],
   };
   assert.deepEqual(Object.keys(routes).sort(),Object.keys(lessons).sort());
   for(const [kind,[seed,strategy]] of Object.entries(routes)){

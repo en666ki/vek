@@ -3,7 +3,7 @@
 
 import { EV } from '../engine/events.js';
 import { setFlag, addPerson, ageAt } from '../engine/state.js';
-import { next, chance } from '../engine/rng.js';
+import { next, chance, stream } from '../engine/rng.js';
 import {
   village, jewish, catholic, lutheran, colonist, male, female, g, personAge, rusVillage, ukrVillage,
   house, templeIn, soviet, hasFather, hasMother, openService,
@@ -17,6 +17,12 @@ const cohabiting = (S,sp) => {
   const end = Math.max(0,...S.service.map(s=>s.to || S.t));
   return canMeet(S) && S.t - Math.max(sp.flags.wed || 0,end) >= .75;
 };
+
+function newSpouse(S) {
+  const draw = next(stream(S, 'spouse.age', S.t, S.place));
+  const offset = male(S) ? 1 + draw * 4 : -1 - draw * 5;
+  return addPerson(S, 'spouse', male(S) ? 'f' : 'm', Math.min(S.t - 18, S.birth + offset), { stranger: true });
+}
 
 // How people of this milieu got married. Parents are spoken of only when at hand (Т2);
 // the registry office only under Soviet power, the matchmaker only where it still worked (Т4).
@@ -51,13 +57,13 @@ EV('life.marriage', {
     { id: 'yes', text: S => `${g(S, 'Жениться', 'Выйти замуж')}${beloved(S) ? ' — и больше не ждать' : ''}`,
       fx: S => {
         const b = beloved(S);
-        const sp = b || addPerson(S, 'spouse', male(S) ? 'f' : 'm', Math.min(S.t - 18, S.birth + (male(S) ? 1 + next(S.rng) * 4 : -1 - next(S.rng) * 5)), { stranger: true });
+        const sp = b || newSpouse(S);
         sp.rel = 'spouse'; sp.place = S.place; sp.attitude = b ? 2 : 1; sp.flags.wed = S.t;
         setFlag(S, 'married');
       },
       result: S => {
         const sp = living(S, 'spouse')[0];
-        if (soviet(S) && !oldWays(S) && (!jewish(S) || S.t > 1925) && chance(S.rng, 0.6)) return `Расписались в ${village(S) ? 'сельсовете' : 'загсе'}: стол, чернильница, секретарь в кожанке. ${sp.first} смеётся: «Вот и всё?» Вечером всё-таки собрали родню.`;
+        if (soviet(S) && !oldWays(S) && (!jewish(S) || S.t > 1925) && chance(stream(S, 'marriage.text', S.t), 0.6)) return `Расписались в ${village(S) ? 'сельсовете' : 'загсе'}: стол, чернильница, секретарь в кожанке. ${sp.first} смеётся: «Вот и всё?» Вечером всё-таки собрали родню.`;
         if (jewish(S) && soviet(S)) return `Расписались, а вечером, тайком, — хупа в квартире у ${hasFather(S) ? 'отца' : 'родни'}, стакан под каблуком. ${sp.first} теперь ${g(S, 'ваша жена', 'ваш муж')}.`;
         if (jewish(S)) return `Хупа во дворе синагоги, стакан под каблуком, «мазл тов». ${sp.first} теперь ${g(S, 'ваша жена', 'ваш муж')}.`;
         if (rusVillage(S) || ukrVillage(S)) return `Гуляли три дня. За столом не всем хватило места. ${sp.first} теперь ${g(S, 'ваша жена', 'ваш муж')}.`;
@@ -108,7 +114,7 @@ EV('life.child', {
   fx: (S, B) => {
     const sp = S.people[B.sp];
     const surname = male(S) ? S.surname : sp.last;
-    const c = addPerson(S, 'child', chance(S.rng, 0.51) ? 'm' : 'f', S.t, { surname });
+    const c = addPerson(S, 'child', chance(stream(S, 'child.sex', S.t, sp.id), 0.51) ? 'm' : 'f', S.t, { surname, source: 'life.child' });
     c.place = S.place;
     c.attitude = 1;
     return c;

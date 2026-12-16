@@ -7,7 +7,7 @@ import { nextScene, choose } from './engine/game.js';
 
 export function branchAt(life, index) {
   if (!Number.isInteger(index) || index < 0 || !life.trail[index]) throw Error('Invalid branch');
-  const S=createLife(life.seed,life.origin);
+  const S=createLife(life.seed,life.origin,life.v);
   S.journal=[];
   for(let i=0;i<=index;i++){
     const sc=nextScene(S);
@@ -34,7 +34,7 @@ export function sameDecision(x,y) {
     x.result===y.result && x.roll?.bad===y.roll?.bad;
 }
 
-const sameBirth = (a,b)=>a.seed===b.seed && a.birth===b.birth &&
+const sameBirth = (a,b)=>a.v===b.v && a.seed===b.seed && a.birth===b.birth &&
   FIELDS.every(k=>a.origin[k]===b.origin[k]) && a.hero.first===b.hero.first && a.surname===b.surname;
 
 function sameLife(a,b) {
@@ -105,14 +105,18 @@ export function keepsakes(S) {
 // A starting link shares only the initial draw. Never import game state from a URL.
 export function initialParams(S) {
   const params=new URLSearchParams({start:String(S.seed)});
+  if(S.v !== 1) params.set('rng',String(S.v));
   for(const field of FIELDS) params.set(field,S.origin[field]);
   return params;
 }
 
 export function fromInitialParams(params) {
   const seed=params.get('start');
+  // Unversioned links predate the keyed streams.
+  const rules=params.get('rng') ?? '1';
+  if(!['1','2'].includes(rules) || params.getAll('rng').length>1)return null;
   if(!seed || !/^\d{1,10}$/.test(seed) || Number(seed)>=2**31)return null;
   const filters=Object.fromEntries(FIELDS.filter(f=>params.has(f)).map(f=>[f,params.get(f)]));
-  try {return createLife(Number(seed),filters);}
+  try {return createLife(Number(seed),filters,Number(rules));}
   catch(err){if(err instanceof OriginError)return null;throw err;}
 }

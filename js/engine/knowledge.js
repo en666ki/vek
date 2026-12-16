@@ -12,7 +12,7 @@
 import { NEWS } from '../data/news.js';
 import { PLACES, POWERS, controlAt, mailOpensAt } from '../data/world.js';
 import { ageAt, region, fullName } from './state.js';
-import { next } from './rng.js';
+import { next, stream } from './rng.js';
 import { placeMatches } from './events.js';
 
 const KNOWN_CAP = 60;
@@ -85,7 +85,8 @@ export function queueDeath(S, p) {
   const f = p.sex === 'f';
   const rel = { father: 'Отец', mother: 'Мать', sibling: f ? 'Сестра' : 'Брат', spouse: f ? 'Жена' : 'Муж',
     child: f ? 'Дочь' : 'Сын', beloved: '', friend: f ? 'Подруга' : 'Товарищ', neighbor: f ? 'Соседка' : 'Сосед' }[p.rel] || '';
-  const delay = sameRegion ? 0 : literate(S) ? 0.15 + next(S.rng) * 0.5 : 0.5 + next(S.rng) * 2;
+  const draw = sameRegion ? 0 : next(stream(S, 'mail', p.id));
+  const delay = sameRegion ? 0 : literate(S) ? 0.15 + draw * 0.5 : 0.5 + draw * 2;
   // across a front line no letter passes: the news waits until the mail opens (DESIGN §5.3)
   const opens = sameRegion ? p.died : mailOpensAt(PLACES[p.place].region, region(S), p.died);
   const late = opens - p.died > 0.5;

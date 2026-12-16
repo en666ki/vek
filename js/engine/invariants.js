@@ -7,7 +7,7 @@ import { placeExistsAt } from '../data/world.js';
 // Engine-owned fields: events may not change these, the engine changes them freely.
 const ENGINE = new Set(['rng', 'done', 'pending', 'trail', 'log', 'lastT', 't', 'v', 'seed', 'scene', 'poolTried',
   'inbox', 'known', 'knownDeaths', 'feed', 'journal', 'momentLast', 'lastDecisionT']);
-const FROZEN = new Set(['origin', 'birth', 'surname', 'hero']);
+const FROZEN = new Set(['seed', 'v', 'origin', 'birth', 'surname', 'hero']);
 
 // Flat view of the state for write tracking: path -> JSON string.
 export function snapshot(S) {
@@ -66,6 +66,8 @@ export const MUTEX = [
 
 export function checkState(S, prev) {
   const err = m => { throw new InvariantError(m); };
+  if (!Number.isInteger(S.seed) || ![1, 2].includes(S.v)) err('Invalid seed or rules version');
+  if (S.v === 1 ? !Number.isInteger(S.rng?.s) : 'rng' in S) err('Invalid random stream');
   if (S.t < S.lastT) err(`время пошло назад: ${S.t} < ${S.lastT}`);
   if (!S.alive && !S.death) err('герой мёртв без записи о смерти');
   if (S.alive && S.death) err('у живого героя есть запись о смерти');

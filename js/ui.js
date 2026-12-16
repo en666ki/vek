@@ -34,7 +34,7 @@ function read(key) {
 }
 function valid(s) {
   try {
-    if(!s || s.v!==1 || !Array.isArray(s.trail) || !Number.isFinite(s.t) || !s.origin) return false;
+    if(!s || !Array.isArray(s.trail) || !Number.isFinite(s.t) || !s.origin) return false;
     checkState(s);
     if(s.scene) render(s);
     return true;
@@ -101,11 +101,16 @@ function introScreen(){
   const it=introText(S);
   app.innerHTML=masthead('Запись о рождении')+'<article class="intro"><div class="eyebrow">'+esc(LABELS.place[S.origin.place])+'</div><h1>'+esc(it.title)+'</h1>'+
     '<div class="sub">'+['sex','estate','confession'].map(k=>esc(LABELS[k][S.origin[k]])).join(' · ')+'</div>'+
-    paras(it.text)+'<div class="row"><button id="start" class="primary">Жить →</button><button id="back">Другая судьба</button></div>'+
+    paras(it.text)+
+    (S.v===1?'<p class="hint">Старая ссылка. Нажмите «Жить», чтобы сохранить прежний порядок событий. По новым правилам у каждого из близких свой жребий.</p>':'')+
+    '<div class="row"><button id="start" class="primary">Жить →</button>'+
+    (S.v===1?'<button id="new-rules">Та же семья, новые правила</button>':'')+
+    '<button id="back">Другая судьба</button></div>'+
     (bookmark()?'<p class="hint">Начав эту жизнь, вы замените незавершённое прохождение.</p>':'')+
     (DEBUG?'<small>seed '+S.seed+'</small>':'')+'</article>';
   nav();
   markNames($('.intro'),S);
+  if(S.v===1) $('#new-rules').onclick=()=>{S=createLife(S.seed,S.origin);introScreen();};
   $('#start').onclick=()=>{S.journal=[];live=true;save();lifeScreen();};
   $('#back').onclick=originScreen;
 }
@@ -406,7 +411,7 @@ function endScreen(fresh){
     '<div class="row"><button id="expand" class="link">Показать все ветви</button><button id="journal" class="link">Дневник</button></div>'+
     '<p id="replay-error" role="status"></p><ol class="tree">'+S.trail.map((x,i)=>treeRow(x,i,lives,pairs)).join('')+'</ol></section>'+
     '<aside class="panel"><button class="primary" id="again">Прожить другую жизнь</button>'+
-    '<p class="hint"><a id="from-birth" href="?'+esc(initialParams(S).toString())+'">Ссылка на ту же судьбу с детства</a><br>Тот же жребий. Все решения заново.</p>'+summary()+'<h3>Близкие</h3><ul class="family">'+familyList()+'</ul></aside></div><dialog></dialog>';
+    '<p class="hint"><a id="from-birth" href="?'+esc(initialParams(S).toString())+'">Ссылка на то же детство</a><br>Тот же человек и та же семья. Все решения заново.</p>'+summary()+'<h3>Близкие</h3><ul class="family">'+familyList()+'</ul></aside></div><dialog></dialog>';
   nav();
   markNames(app,S);
   mapControls();
@@ -452,6 +457,7 @@ const launch=new URL(location.href);
 S=fromInitialParams(launch.searchParams);
 if(S){
   launch.searchParams.delete('start');
+  launch.searchParams.delete('rng');
   for(const field of FIELDS)launch.searchParams.delete(field);
   history.replaceState(null,'',launch);
   introScreen();

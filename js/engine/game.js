@@ -14,7 +14,8 @@
 import { EVENTS, byKind, eligible, bindRoles } from './events.js';
 import { checkState, checkWrites, snapshot, prevOf } from './invariants.js';
 import { InvariantError, ageAt, region, die, npcDie, ARMIES } from './state.js';
-import { chance, next, weighted } from './rng.js';
+import { calendarRisks } from './risks.js';
+import { chance, next, stream, weightedEvent } from './rng.js';
 import { queueNews, queueDeath, flushInbox } from './knowledge.js';
 import { checkVoice } from './voice.js';
 import {
@@ -40,10 +41,11 @@ export const ENGINE_CAUSES = ['illness', 'oldage'];
 // background death rate. Calibrate with tools/simulate.js.
 export const ILLNESS_SCALE = 3;
 
-function present(S, ev) {
+function present(S, ev, incident) {
   const B = bindRoles(S, ev);
   if (!B) throw new InvariantError(`${ev.id}: роли не привязались при показе`);
   S.scene = { ev: ev.id, B, t: S.t };
+  if (incident != null) S.scene.incident = incident;
   return render(S);
 }
 
@@ -79,7 +81,7 @@ export function render(S) {
 function pickCrisis(S, cause) {
   const cands = byKind.crisis.filter(e => e.cause === cause && eligible(S, e));
   if (!cands.length) return null;
-  return weighted(S.rng, cands.map(e => [e, e.weight]));
+  return weightedEvent(S, 'crisis', cands.map(e => [e, e.weight]));
 }
 
 // Moments per year of flowing time, and the most in one step.
@@ -106,7 +108,7 @@ function dueDecision(S) {
         if (S.done[wave]) continue;
         S.done[wave] = true;
       }
-      return { ev };
+      return { ev, incident: q.incident };
     }
     if (!ev && (q.cause === 'oldage' || q.cause === 'illness')) {
       die(S, q.cause);
@@ -120,7 +122,9 @@ function dueDecision(S) {
   if (!S.poolTried) {
     S.poolTried = true;
     const pool = byKind.pool.filter(e => eligible(S, e));
-    if (pool.length && chance(S.rng, poolChance(S))) return { ev: weighted(S.rng, pool.map(e => [e, e.weight])) };
+    if (pool.length && chance(stream(S, 'pool', S.t), poolChance(S))) {
+      return { ev: weightedEvent(S, 'pool-event', pool.map(e => [e, e.weight])) };
+    }
   }
   return null;
 }
@@ -131,7 +135,7 @@ export function flow(S) {
   if (S.feed.length) return { items: S.feed.splice(0), t: S.t };
   const d = dueDecision(S);
   if (d?.end) return { end: true, death: S.death, items: S.feed.splice(0) };
-  if (d) return { scene: present(S, d.ev) };
+  if (d) return { scene: present(S, d.ev, d.incident) };
   advance(S);
   const items = S.feed.splice(0);
   if (!S.alive) return { end: true, death: S.death, items };
@@ -164,13 +168,14 @@ function runMoments(S, t0, dt) {
   // During a lull, use the next eligible personal detail instead of a blank step.
   const last = Math.max(S.lastDecisionT, ...Object.values(S.momentLast));
   const min = S.t - last >= 1.5 ? 1 : 0;
-  const want = Math.max(min, Math.min(MOMENTS_PER_STEP, Math.floor(MOMENT_RATE * dt + next(S.rng))));
+  const count = Math.floor(MOMENT_RATE * dt + next(stream(S, 'moment-count', S.t)));
+  const want = Math.max(min, Math.min(MOMENTS_PER_STEP, count));
   for (let i = 0; i < want; i++) {
     const cands = byKind.moment.filter(e => eligible(S, e)
       && (!e.cooldown || S.t - (S.momentLast[e.id] ?? -99) >= e.cooldown)
       && (e.month == null || seasonT(S, e, t0) != null));
     if (!cands.length) return;
-    const ev = weighted(S.rng, cands.map(e => [e, typeof e.weight === 'function' ? e.weight(S) : e.weight]));
+    const ev = weightedEvent(S, 'moment', cands.map(e => [e, typeof e.weight === 'function' ? e.weight(S) : e.weight]), i);
     // A state change (birth, wedding, etc.) is dated when it takes effect.
     const at = ev.month == null ? S.t : seasonT(S, ev, t0);
     if (ev.when && (at < ev.when.from || at >= ev.when.to)) continue;
@@ -181,7 +186,7 @@ function runMoments(S, t0, dt) {
 function playMoment(S, ev, at, kind = 'moment') {
   const B = bindRoles(S, ev);
   const before = snapshot(S);
-  const out = ev.fx ? ev.fx(S, B) : undefined;
+  const out = ev.fx ? ev.fx(S, B, at) : undefined;
   const text = typeof ev.text === 'function' ? ev.text(S, B, out) : ev.text;
   checkWrites(ev.id, before, snapshot(S), ev.writes);
   checkVoice(S, text, ev.id, B);
@@ -236,16 +241,8 @@ function nextKeyStart(S, t0, t1) {
   return best;
 }
 
-export function advance(S) {
-  const prev = prevOf(S);
-  const t0 = S.t;
-  const t1 = Math.min(nextKeyStart(S, t0, roundMonth(t0 + eraAt(t0).step / 12)), END_T);
-  S.t = t1;
-  S.poolTried = false;
-  const dt = t1 - t0;
-
-  if (S.t >= END_T) { die(S, 'oldage'); return; }
-
+// Keep the exact order of draws for unversioned links and version 1 saves.
+function legacyRisks(S, t0, t1, dt) {
   // NPCs: simplified background tick
   for (const p of Object.values(S.people)) {
     if (!p.alive) continue;
@@ -278,6 +275,20 @@ export function advance(S) {
     const overlap = Math.min(t1, c.to) - Math.max(t0, c.from);
     if (chance(S.rng, 1 - Math.pow(1 - c.pYear, overlap))) S.pending.push({ cause: c.cause, crisis: c.id });
   }
+}
+
+export function advance(S) {
+  const prev = prevOf(S);
+  const t0 = S.t;
+  const t1 = Math.min(nextKeyStart(S, t0, roundMonth(t0 + eraAt(t0).step / 12)), END_T);
+  S.t = t1;
+  S.poolTried = false;
+  const dt = t1 - t0;
+
+  if (S.t >= END_T) { die(S, 'oldage'); return; }
+
+  if (S.v === 1) legacyRisks(S, t0, t1, dt);
+  else calendarRisks(S, t0, ILLNESS_SCALE);
 
   closeArmies(S, t1);
   if (S.alive) powerChanges(S, t0, t1);
@@ -311,7 +322,9 @@ export function choose(S, choiceId) {
   if (c.roll) {
     const p = typeof c.roll.p === 'function' ? c.roll.p(S, B) : c.roll.p;
     if (!Number.isFinite(p) || p < 0 || p > 1) throw new InvariantError(id + ': invalid probability');
-    const bad = chance(S.rng, p);
+    // A different response changes the threshold, never the underlying draw.
+    const occurrence = S.scene.incident ?? (ev.once ? 'once' : S.scene.t);
+    const bad = chance(stream(S, 'outcome', id, occurrence), p);
     const br = bad ? c.roll.bad : c.roll.good;
     roll = { p, bad };
     if (br.fx) br.fx(S, B);

@@ -5,7 +5,7 @@
 
 import { EV } from '../engine/events.js';
 import { has, ageAt, region, addPerson } from '../engine/state.js';
-import { chance } from '../engine/rng.js';
+import { chance, stream } from '../engine/rng.js';
 import {
   village, town, orthodox, jewish, colonist, male, female, literate, g, personAge, eth, catholic,
   lutheran, rusVillage, ukrVillage, shtetl, house, women, cleric, templeIn, soviet, powerHere,
@@ -47,8 +47,8 @@ M('m.winter', {
 M('m.harvest', {
   cooldown: 2, month: 8.4, weight: 2, when: { from: 1906.5, to: 1917.9 }, who: S => village(S) && S.place !== 'front.ww1',
   reads: ['wealth'], writes: ['wealth'],
-  fx: S => {
-    const good = chance(S.rng, 0.55);
+  fx: (S, B, at = S.t) => {
+    const good = chance(stream(S, 'harvest', S.place, Math.floor(at)), 0.55);
     S.wealth = Math.max(0, Math.min(4, S.wealth + (good ? (S.wealth < 2 ? 1 : 0) : (S.wealth > 0 ? -1 : 0))));
     return good;
   },
@@ -64,7 +64,7 @@ M('m.sibling.born', {
   who: S => alive(S, 'father', p => p.place === S.place).length > 0,
   reads: ['people.*'], writes: ['people.*'],
   fx: S => {
-    const p = addPerson(S, 'sibling', chance(S.rng, 0.51) ? 'm' : 'f', S.t);
+    const p = addPerson(S, 'sibling', chance(stream(S, 'sibling.sex', S.t), 0.51) ? 'm' : 'f', S.t, { source: 'm.sibling.born' });
     p.place = S.place;
     return p;
   },

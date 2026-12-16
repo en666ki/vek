@@ -146,8 +146,8 @@ export function eraAt(t) {
   return ERAS.find(e => t >= e.from && t < e.to) || ERAS[ERAS.length - 1];
 }
 
-// Crises: when a hero is in a listed region during the window, each step there is a chance
-// (pYear scaled by step) that the crisis touches them: an event with cause `cause` is queued.
+// In an affected region, pYear sets the annual chance of a personal crisis.
+// Version 2 tests monthly midpoints. Version 1 uses the step's exact overlap.
 // `npcMult` multiplies background mortality of NPCs living there.
 export const CRISES = [
   { id: 'typhus1918', cause: 'epidemic', regions: ['ryazan', 'spb', 'moscow', 'kiev', 'poltava', 'volga', 'siberia'],

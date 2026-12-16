@@ -7,7 +7,7 @@
 import { EV } from '../engine/events.js';
 import { setFlag, has, moveTo, addPerson, learns, die } from '../engine/state.js';
 import { queueDeath } from '../engine/knowledge.js';
-import { chance } from '../engine/rng.js';
+import { chance, stream } from '../engine/rng.js';
 import { PLACES, controlAt } from '../data/world.js';
 import {
   village, town, jewish, colonist, male, female, literate, eth, soviet, powerHere, gentry,
@@ -281,7 +281,7 @@ const POGROM_T = 1919.725;
 const killKin = S => {
   const dead = [];
   for (const p of Object.values(S.people)) {
-    if (!p.alive || p.place !== 'kiev.shtetl' || !chance(S.rng, 0.15)) continue;
+    if (!p.alive || p.place !== 'kiev.shtetl' || !chance(stream(S, 'pogrom', p.id), 0.15)) continue;
     p.alive = false; p.died = S.t; p.cause = 'pogrom';
     queueDeath(S, p); // same place: the hero knows at once
     dead.push(p.id);
@@ -317,7 +317,7 @@ EV('shtetl.pogrom.1919', {
       roll: { p: 0.12,
         good: { fx: S => {
           addRole(S, 'shtetl.pogrom.1919', 'rescuer'); setFlag(S, 'rescuer');
-          const n = addPerson(S, 'friend', chance(S.rng, 0.5) ? 'm' : 'f', S.birth + 1, { stranger: true, ethnicity: 'jewish' });
+          const n = addPerson(S, 'friend', chance(stream(S, 'rescue.sex'), 0.5) ? 'm' : 'f', S.birth + 1, { stranger: true, ethnicity: 'jewish' });
           n.place = S.place; n.attitude = 2; learns(S, n.id, 'rescued1919');
         }, text: 'Четыре дня они сидели у вас в подполе. Когда стучали, вы сказали: «Нет тут никого». Вам поверили.' },
         bad: { fx: S => { S.health = Math.max(1, S.health - 1); setFlag(S, 'rescuer'); addRole(S, 'shtetl.pogrom.1919', 'rescuer'); },

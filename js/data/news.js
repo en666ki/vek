@@ -2,7 +2,7 @@
 // newspapers printed them) until February 1918. Each item has a newspaper wording (`paper`)
 // and a rumour wording (`talk`); either may be missing. `where` limits who hears it.
 
-import { controlAt, PLACES } from './world.js';
+import { controlAt, PLACES, CRISES } from './world.js';
 
 export const NEWS = [];
 const N = (id, t, def) => NEWS.push({ id, t, ...def });
@@ -98,10 +98,23 @@ N('petrograd.rename', 1914.63, {
 
 // Later reports use the same delivery path as childhood news. Occupied regions
 // cannot receive a Soviet bulletin as if it were the local morning paper.
+// A local voice is heard even if nobody in this household falls ill.
+// Derive the date and audience from the same calendar used by the risk model.
+function localReport(id, talk) {
+  const wave = CRISES.find(c => c.id === id);
+  N('local.' + id, wave.from, {
+    talk, immediate: true, who: S => S.v === 2,
+    where: wave.regions.map(r => 'region:' + r),
+  });
+}
+localReport('typhus1918', 'За фельдшером пошли ещё затемно. В одном доме трое слегли. Говорят, сыпной тиф.');
 N('armistice',1918.86,{paper:'На Западном фронте подписано перемирие.',talk:'Во Франции война, говорят, кончилась. А у нас когда?'});
+localReport('famine1921', 'Муку теперь стаканом меряют. У кого свой стакан, тот берёт его с собой. У торговца, говорят, дно двойное.');
 N('union',1922.99,{paper:'В Москве подписан договор об образовании СССР.',talk:'Опять новое название на марках будет.'});
 N('lenin',1924.06,{paper:'Из Горок сообщают о смерти В. И. Ленина.',talk:'Ленин умер. На заводах гудят гудки.'});
 N('depression',1929.83,{paper:'Обвал на нью-йоркской бирже. Из Америки поступают известия о разорении вкладчиков.',talk:'У кого родня в Америке, те говорят, что и там теперь не до заработков.'});
+localReport('famine1932', 'Утром за платок давали две мерки пшена. Пока сходили домой за платком, давали уже одну.');
+localReport('famine1932v', 'На базаре меняли швейную машину на мешок муки. Машину к вечеру увезли обратно.');
 N('hitler',1933.085,{paper:'Рейхсканцлером Германии назначен Адольф Гитлер.',talk:'В Германии теперь у власти Гитлер.'});
 N('kirov',1934.92,{paper:'В Ленинграде убит С. М. Киров.',talk:'В Смольном убили Кирова. По городу ходят разные слухи.'});
 N('munich',1938.75,{paper:'В Мюнхене подписано соглашение о передаче Германии Судетской области.',talk:'Чехов в Мюнхен на переговоры и не позвали. За них решили.'});

@@ -109,6 +109,8 @@ function display(pair){
   ends.append(endFacts(current,other,'Эта жизнь'),endFacts(other,current,'Другая ветвь'));
   body.append(ends,element('div','eyebrow','Первая развилка'),
     pairRow(pair,current.trail[fork],other.trail[fork],current.trail[fork].t,true));
+  if(current.v===2)body.append(element('p','hint',
+    'У каждого из близких свой жребий. Если вы уехали, а родные остались, их жизнь дома идёт своим чередом.'));
   const rows=differences(pair);
   if(rows.length){
     body.append(element('div','eyebrow','Дальнейшие различия'),

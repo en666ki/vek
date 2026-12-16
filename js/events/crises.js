@@ -52,7 +52,7 @@ EV('crisis.illness.adult', {
 });
 
 EV('crisis.illness.elder', {
-  kind: 'crisis', cause: 'illness', age: [50, 64],
+  kind: 'crisis', cause: 'illness', age: [50, 66], // A two-year step can present an illness that began at 64.
   title: 'Сердце',
   reads: ['wealth', 'faith'], writes: ['alive', 'death', 'health', 'wealth', 'faith'],
   text:S=>S.done['crisis.illness.elder']?'На лестнице снова пришлось остановиться. Вы уже знаете, сколько ступенек осталось до площадки.':'Схватило за грудиной так, что сели прямо на улице. Говорят — грудная жаба.',

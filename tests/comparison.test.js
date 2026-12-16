@@ -6,7 +6,7 @@ import {nextScene,choose} from '../js/engine/game.js';
 import {branchAt,distinctLives,firstFork} from '../js/branches.js';
 import {comparisons,differences,onlyHere} from '../js/compare.js';
 
-const current=liveOne(6,'first',{place:'spb.city',sex:'f'}).S;
+const current=liveOne(23,'first',{place:'spb.city',sex:'f'}).S;
 const fork=current.trail.findIndex(x=>x.ev==='keys.1959');
 const other=branchAt(current,fork);
 choose(other,'free');
@@ -33,7 +33,7 @@ test('two actual Thursday stories include different uses of the same roll of fil
 
 test('same names, old builds, truncated records and a disabled alternative cannot create false forks',()=>{
   const changes=[
-    s=>s.origin.sex='m', s=>s.birth+=0.1, s=>s.seed++,
+    s=>s.origin.sex='m', s=>s.birth+=0.1, s=>s.seed++,s=>s.v=1,
     s=>s.trail[2].result='old prose',s=>s.trail[2].roll={bad:true},
     s=>s.trail[fork].t++,s=>s.trail[fork].place='warsaw.city',
     s=>s.trail[fork].options.find(o=>o.id===current.trail[fork].chosen).enabled=false,

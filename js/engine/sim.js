@@ -15,8 +15,8 @@ export const STRATEGIES = {
 // Preserve the early pacing benchmark. tools/audit-life.js measures the later decision gaps.
 export const GAP_UNTIL = 1923;
 
-export function liveOne(seed, strategy = 'random', locks = {}) {
-  const S = createLife(seed, locks);
+export function liveOne(seed, strategy = 'random', locks = {}, version) {
+  const S = createLife(seed, locks, version);
   const bot = makeRng(Math.imul(seed, 2654435761)); // bot's own randomness, separate from the game's
   let decisions = 0, moments = 0, maxGap = 0, lastT = S.t;
   const atFront = new Set();
