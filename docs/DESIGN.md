@@ -152,3 +152,7 @@
 ## Postwar continuity
 
 The [1952–1976 decision matrix](AFTERWAR.md) extends existing dates. Each apprenticeship records one skill and one NPC. A surviving collaborator and their prior disagreement constrain which use of the camera is possible. The 1961 neighbour has a separate identity and key. The 1984 recording uses the holder's current address. The end screen derives its links from the recorded prefix of a single life. It does not roll outcomes or read hidden deaths.
+
+## Comparing completed branches
+
+[Comparison rules](COMPARISON.md) define how a fork, mutually exclusive keepsakes and subsequent decisions are displayed. The comparison only reads completed histories. The temporary shelf and opt-in archive remain separate.

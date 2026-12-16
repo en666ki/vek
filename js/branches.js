@@ -23,21 +23,49 @@ export function branchAt(life, index) {
   }
 }
 
-const matches = (x,y)=>x.ev===y?.ev && x.t===y.t && x.chosen===y.chosen;
-const same = (a,b)=>a.seed===b.seed && FIELDS.every(k=>a.origin[k]===b.origin[k]) &&
-  a.hero.first===b.hero.first && a.surname===b.surname;
+function sameScene(x,y) {
+  return x.ev===y.ev && x.t===y.t && x.title===y.title && x.place===y.place;
+}
+
+export const chosenText = x => x.options.find(o=>o.id===x.chosen)?.text;
+
+export function sameDecision(x,y) {
+  return sameScene(x,y) && x.chosen===y.chosen && chosenText(x)===chosenText(y) &&
+    x.result===y.result && x.roll?.bad===y.roll?.bad;
+}
+
+const sameBirth = (a,b)=>a.seed===b.seed && a.birth===b.birth &&
+  FIELDS.every(k=>a.origin[k]===b.origin[k]) && a.hero.first===b.hero.first && a.surname===b.surname;
+
+function sameLife(a,b) {
+  return sameBirth(a,b) && a.death?.t===b.death?.t && a.death?.cause===b.death?.cause &&
+    a.death?.place===b.death?.place && a.trail.length===b.trail.length &&
+    a.trail.every((x,j)=>sameDecision(x,b.trail[j]));
+}
 
 export function distinctLives(lives) {
   const unique=[];
-  for(const S of lives) {
-    if(!unique.some(l=>same(S,l) && S.trail.length===l.trail.length && S.trail.every((x,j)=>matches(x,l.trail[j])))) unique.push(S);
-  }
+  for(const S of lives) if(!unique.some(l=>sameLife(S,l))) unique.push(S);
   return unique;
 }
 
+// Stop at the first discrepancy. Different dates or incompatible historical
+// builds do not prove that the player changed a decision.
+export function firstFork(a,b) {
+  if(!sameBirth(a,b))return -1;
+  for(let i=0;i<Math.min(a.trail.length,b.trail.length);i++){
+    const x=a.trail[i], y=b.trail[i];
+    if(sameDecision(x,y))continue;
+    if(!sameScene(x,y) || x.chosen===y.chosen)return -1;
+    const compatible=[x,y].every(row=>[x,y].every(selected=>row.options.some(o=>
+      o.enabled && o.id===selected.chosen && o.text===chosenText(selected))));
+    return compatible?i:-1;
+  }
+  return -1;
+}
+
 export function branchOutcomes(life,lives,i,choice) {
-  return lives.filter(l=>same(life,l) && l.trail[i]?.chosen===choice &&
-    l.trail[i].ev===life.trail[i].ev && l.trail[i].t===life.trail[i].t && life.trail.slice(0,i).every((x,j)=>matches(x,l.trail[j])));
+  return lives.filter(l=>l.trail[i]?.chosen===choice && firstFork(life,l)===i);
 }
 
 export const roles = {

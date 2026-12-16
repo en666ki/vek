@@ -67,3 +67,11 @@ Open a starting draw and press «Жить» to replace the current bookmark. The
 - [Maria in the Ryazan countryside](http://127.0.0.1:8932/?start=10207&place=ryazan.village&sex=f) follows the first available option. The committee job leads to the Thursday story. This route also reaches the centenary.
 
 See [the postwar design, evidence and acceptance runs](docs/AFTERWAR.md). In the conclusion, the dated entries under «Что изменили ваши решения» jump to the corresponding choices in the tree. Jumping only inspects the decision. Choosing an alternative starts another branch.
+
+### Comparing lives
+
+After reaching the end, pick a different answer in the decision tree and finish the new branch. Open «Сравнить ветви» to see the first changed decision, keepsakes and roles unique to each life, and later differences. Select another completed route in the same window, or use «К развилке в дереве» to inspect the point where they parted.
+
+For a short example, start [Evdokia](http://127.0.0.1:8932/?start=6&place=spb.city&sex=f) with the first available option at every stop. At the end, find «У кого сегодня четверг» in January 1959. Try the second choice and keep taking the first option afterwards. Both endings are available in the same tab. Save each one separately to compare them after a reload.
+
+The game uses up to 12 recent endings in memory as well as saved lives. No extra storage is written when comparing them. See [comparison rules and checks](docs/COMPARISON.md).

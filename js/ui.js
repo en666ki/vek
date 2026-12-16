@@ -13,7 +13,8 @@ import { introText } from './intro.js';
 import { contactCards,markNames } from './contacts.js';
 import { luggage,purposes } from './events/war.js';
 import { threads } from './threads.js';
-import { initialParams, fromInitialParams, branchAt, distinctLives, branchOutcomes, keepsakes, roles } from './branches.js';
+import { comparisons, openComparison } from './compare.js';
+import { initialParams, fromInitialParams, branchAt, distinctLives, keepsakes, roles } from './branches.js';
 
 voiceConfig.strict = false;
 const app = document.querySelector('#app');
@@ -284,11 +285,14 @@ function familyList(){
 }
 // A compact overview of the actual decision graph. Points navigate to a
 // choice, never spend it. The player can inspect its result before branching.
-function atlas(lives){
+function otherPaths(pairs,index,choice){
+  return pairs.filter(p=>p.fork===index && p.other.trail[index].chosen===choice).map(p=>p.other);
+}
+function atlas(pairs){
   const stops = S.trail.map((x,i)=>{
     const alternatives=x.options.filter(o=>o.id!==x.chosen);
     const path = alternatives.map(o=>{
-      const seen=branchOutcomes(S,lives,i,o.id).length>0;
+      const seen=otherPaths(pairs,i,o.id).length>0;
       const cls=!o.enabled?'locked':seen?'seen':'unseen';
       const label=esc(o.text+(o.reason?' · '+o.reason:''));
       return '<button class="dot '+cls+'" data-jump="'+i+'" title="'+label+'" aria-label="'+label+'"></button>';
@@ -321,18 +325,19 @@ function mapControls(){
 function plural(n){
   return n%10===1 && n%100!==11?'решение':n%10>=2 && n%10<=4 && !(n%100>=12 && n%100<=14)?'решения':'решений';
 }
-function treeRow(x,i,lives){
+function treeRow(x,i,lives,pairs){
   const chosen=x.options.find(o=>o.id===x.chosen);
   const role=S.roles.filter(r=>r.ev===x.ev&&r.t===x.t).map(r=>esc(roles[r.role]||r.role)).join(' · ');
   const alternatives=x.options.filter(o=>o!==chosen).map(o=>{
     if(!o.enabled)return '<li class="closed">'+esc(o.text)+'<small>Было недоступно · '+esc(o.reason)+'</small></li>';
-    const paths=branchOutcomes(S,lives,i,o.id);
+    const paths=otherPaths(pairs,i,o.id);
     return '<li><button class="branch" data-i="'+i+'" data-alt="'+esc(o.id)+'">↳ '+esc(o.text)+'</button>'+
-      paths.map(l=>'<button class="view" data-path="'+lives.indexOf(l)+'">'+esc(l.trail[i].result)+'<small>Открыть этот путь · до '+year(l.death.t)+' →</small></button>').join('')+'</li>';
+      paths.map(l=>'<div class="explored"><button class="view" data-path="'+lives.indexOf(l)+'">'+esc(l.trail[i].result)+'<small>Открыть этот путь · до '+year(l.death.t)+' →</small></button>'+
+        '<button class="link" data-compare="'+pairs.findIndex(pair=>pair.other===l)+'">Сравнить с этой жизнью</button></div>').join('')+'</li>';
   }).join('');
   return '<li id="node-'+i+'" class="node"><div class="when">'+fmtDate(x.t)+(x.place?' · '+esc(placeTitle(x.place,x.t)):'')+'</div><h3>'+esc(x.title)+'</h3>'+
     '<div class="taken">'+esc(chosen.text)+'</div>'+ (x.result?paras(x.result):'')+(role?'<span class="role">'+role+'</span>':'')+
-    '<details '+(i===0||x.options.some(o=>o!==chosen && branchOutcomes(S,lives,i,o.id).length)?'open':'')+'><summary>Другие пути · '+x.options.filter(o=>o!==chosen&&o.enabled).length+'</summary><ul>'+alternatives+'</ul></details></li>';
+    '<details '+(i===0||x.options.some(o=>o!==chosen && otherPaths(pairs,i,o.id).length)?'open':'')+'><summary>Другие пути · '+x.options.filter(o=>o!==chosen&&o.enabled).length+'</summary><ul>'+alternatives+'</ul></details></li>';
 }
 // The first row shows a complete consequence. Other stories unfold on demand.
 function consequences(){
@@ -367,12 +372,28 @@ function askSave(){
     }catch{box.textContent='Не удалось сохранить жизнь в этом браузере. Дерево доступно до закрытия страницы.';}
   };
 }
+function comparisonLink(pairs){
+  if(!pairs.length)return '<p class="hint">Пройдите другую ветвь до конца, чтобы сравнить две судьбы. Без сохранения сравнение доступно до перезагрузки страницы.</p>';
+  const {fork,other}=pairs[0];
+  return '<div class="compare-entry"><div><div class="eyebrow">Две судьбы</div><span>'+esc(fmtDate(other.trail[fork].t))+' · '+
+    esc(other.trail[fork].title)+'</span></div><button data-compare="0">Сравнить ветви →</button></div>';
+}
+function jumpToDecision(i){
+  const node=$('#node-'+i);
+  node.querySelector('details').open=true;
+  app.querySelectorAll('.node.current').forEach(n=>n.classList.remove('current'));
+  node.classList.add('current');
+  node.tabIndex=-1;
+  node.focus({preventScroll:true});
+  node.scrollIntoView({block:'center'});
+}
 function endScreen(fresh){
   stop();live=false;
   const d=S.death;
   const last=S.trail.at(-1);
   recent=distinctLives([S,...recent]).slice(0,12);
   const lives=distinctLives([...recent,...archive]);
+  const pairs=comparisons(S,lives);
   const ending=last?.t===d.t ? last.result : '';
   const finalChoice=ending && last.options.find(o=>o.id===last.chosen)?.text;
   const cause=CAUSES[d.cause]||'';
@@ -381,9 +402,9 @@ function endScreen(fresh){
     (finalChoice?'<div class="chosen">'+esc(finalChoice)+'</div>':'')+
     (ending?paras(ending):'')+(d.text&&d.text!==ending?paras(d.text):'')+'<div class="sub">'+esc(placeTitle(d.place,d.t))+' · '+esc(cause)+'</div></section>'+
     (fresh?'<section id="save-life"></section>':'')+
-    atlas(lives)+'<div class="layout"><section>'+consequences()+'<h2>Дерево решений</h2><p class="hint">Выберите другую ветвь, чтобы прожить жизнь с этой развилки. Пройденные варианты покажут, как сложилась судьба.</p>'+
+    comparisonLink(pairs)+atlas(pairs)+'<div class="layout"><section>'+consequences()+'<h2>Дерево решений</h2><p class="hint">Выберите другую ветвь, чтобы прожить жизнь с этой развилки. Пройденные варианты покажут, как сложилась судьба.</p>'+
     '<div class="row"><button id="expand" class="link">Показать все ветви</button><button id="journal" class="link">Дневник</button></div>'+
-    '<p id="replay-error" role="status"></p><ol class="tree">'+S.trail.map((x,i)=>treeRow(x,i,lives)).join('')+'</ol></section>'+
+    '<p id="replay-error" role="status"></p><ol class="tree">'+S.trail.map((x,i)=>treeRow(x,i,lives,pairs)).join('')+'</ol></section>'+
     '<aside class="panel"><button class="primary" id="again">Прожить другую жизнь</button>'+
     '<p class="hint"><a id="from-birth" href="?'+esc(initialParams(S).toString())+'">Ссылка на ту же судьбу с детства</a><br>Тот же жребий. Все решения заново.</p>'+summary()+'<h3>Близкие</h3><ul class="family">'+familyList()+'</ul></aside></div><dialog></dialog>';
   nav();
@@ -400,15 +421,8 @@ function endScreen(fresh){
     introScreen();
   };
   $('#journal').onclick=diary;
-  app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{
-    const node=$('#node-'+b.dataset.jump);
-    node.querySelector('details').open=true;
-    app.querySelectorAll('.node.current').forEach(n=>n.classList.remove('current'));
-    node.classList.add('current');
-    node.tabIndex=-1;
-    node.focus({preventScroll:true});
-    node.scrollIntoView({block:'center'});
-  });
+  app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>jumpToDecision(+b.dataset.jump));
+  app.querySelectorAll('[data-compare]').forEach(b=>b.onclick=()=>openComparison(app,pairs,+b.dataset.compare,jumpToDecision));
   $('#expand').onclick=()=>{
     const expand=!!$('.tree details:not([open])');
     app.querySelectorAll('.tree details').forEach(el=>el.open=expand);
