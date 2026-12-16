@@ -2,7 +2,7 @@ import { controlAt, PLACES } from './world.js';
 
 // Use the address on the decision, before any move caused by the choice.
 // Older saves can have entries without an address.
-const POSTERS = [
+export const POSTERS = [
   {
     id:'technical', title:'Техника в период реконструкции решает всё',
     file:'technical-study-1931.jpg', size:[732,1100],

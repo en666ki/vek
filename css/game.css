@@ -180,12 +180,40 @@ button.person{display:inline}
 .archive-photo{margin:14px 0;color:var(--green)}
 .archive-photo figure{margin:10px 0}
 .archive-photo img{display:block;width:100%;height:auto;cursor:zoom-in}
-.archive-photo[data-photo="technical"] img{filter:brightness(1.012) contrast(1.055) saturate(1.035)}
-.archive-photo[data-photo="clothing"] img{filter:brightness(1.014) contrast(1.045) saturate(.97)}
-.archive-photo[data-photo="parcel"] img{filter:brightness(1.006) contrast(1.105) saturate(.965)}
-.archive-photo[data-photo="dnieper"] img{filter:brightness(1.01) contrast(1.045) saturate(1.075)}
+:is([data-photo="technical"],[data-art="technical"]) img{filter:brightness(1.012) contrast(1.055) saturate(1.035)}
+:is([data-photo="clothing"],[data-art="clothing"]) img{filter:brightness(1.014) contrast(1.045) saturate(.97)}
+:is([data-photo="parcel"],[data-art="parcel"]) img{filter:brightness(1.006) contrast(1.105) saturate(.965)}
+:is([data-photo="dnieper"],[data-art="dnieper"]) img{filter:brightness(1.01) contrast(1.045) saturate(1.075)}
 .archive-photo figcaption{font:14px/1.45 var(--label);color:var(--muted);margin:7px 0}
 .archive-photo a{color:var(--green)}
+
+/* Preserve the full painting or printed sheet, including the lettering. */
+.scene,.result,.feed li{display:flow-root}
+.choices{clear:both}
+.plate{float:right;display:block;position:relative;padding:0;border:0;border-radius:0;cursor:zoom-in;
+  width:47%;margin:2px 0 16px 23px;background:#ddd5c5;box-shadow:0 1px 3px #312c221f}
+.plate.poster{width:26%}
+.plate img{display:block;width:100%;height:auto}
+.plate::after{content:'＋';position:absolute;bottom:6px;right:6px;width:25px;height:25px;
+  display:grid;place-items:center;font:17px/1 var(--label);background:var(--paper);color:var(--ink);opacity:0}
+.plate:hover::after,.plate:focus-visible::after{opacity:.94}
+.result .plate,.feed .plate{width:min(37%,244px);margin:0 0 6px 16px}
+.result .poster,.feed .poster{width:min(23%,128px)}
+.result .plate ~ .plate{clear:both;margin-top:8px}
+.viewer{width:min(94vw,1100px);max-width:100%;max-height:96dvh;padding:0 18px 14px}
+.viewer .dialogbar{flex-wrap:nowrap;gap:12px}
+.viewer .dialogbar button{flex-shrink:0}
+.viewer h2{font-size:1.15rem}
+.viewer figure{margin:12px 0 0;text-align:center}
+.viewer img{display:block;margin:auto;max-width:100%;max-height:70dvh;cursor:zoom-in}
+.viewer figcaption{font:14px/1.4 var(--label);color:var(--muted);max-width:75ch;margin:12px auto 0}
+.viewer a{color:var(--green)}
+@media(max-width:580px){
+  .scene .painting{float:none;width:100%;margin:0 auto 15px}
+  .scene .poster{width:34%;margin-left:14px}
+  .result .plate,.feed .plate{margin-left:10px}
+  .viewer{padding-inline:10px}
+}
 #from-birth{color:var(--green);text-underline-offset:.2em}
 
 /* Each date is a shortcut into the full decision tree. */

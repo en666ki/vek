@@ -7,7 +7,8 @@ import { createLife, fullName, ageAt } from './engine/state.js';
 import { flow, choose, fmtDate, render } from './engine/game.js';
 import { voiceConfig } from './engine/voice.js';
 import { placeTitle } from './data/world.js';
-import { postersFor } from './data/posters.js';
+import { POSTERS, postersFor } from './data/posters.js';
+import { sceneArt, resultArt, reportArt } from './data/illustrations.js';
 import { checkState } from './engine/invariants.js';
 import { panelHTML, years } from './panel.js';
 import { introText } from './intro.js';
@@ -115,15 +116,58 @@ function introScreen(){
   $('#start').onclick=()=>{S.journal=[];live=true;save();lifeScreen();};
   $('#back').onclick=originScreen;
 }
-function feedItem(x){
-  const cls={news:'fn',death:'fd',power:'fp'}[x.kind]||'fm';
-  return '<li class="'+cls+'"><span class="when">'+fmtDate(x.t)+(x.src?' · '+esc(x.src):'')+'</span>'+esc(x.text)+'</li>';
+function illustration(art, lazy=false) {
+  if(!art)return '';
+  const type=art.link?'poster':'painting';
+  return '<button type="button" class="plate '+type+'" data-art="'+art.id+'" aria-haspopup="dialog" '+
+    'aria-label="Рассмотреть · '+esc(art.title)+'" title="'+esc(art.title)+'">'+
+    '<img src="'+art.src+'" width="'+art.size[0]+'" height="'+art.size[1]+'" '+
+    (lazy?'loading="lazy" ':'')+'alt="'+esc(art.alt)+'"></button>';
 }
-function outcome(x){
+
+// Keep the journal open underneath the viewer. Only resume a clock that
+// was running when this particular image was opened.
+function viewPlate(button){
+  const running=live && !paused && !S.scene && timer!=null;
+  if(running)stop();
+  const viewer=document.createElement('dialog');
+  viewer.className='viewer';
+  viewer.setAttribute('aria-labelledby','art-title');
+  const poster=POSTERS.find(p=>p.id===button.dataset.art);
+  const img=button.querySelector('img');
+  viewer.innerHTML='<div class="dialogbar"><h2 id="art-title">'+esc(button.title)+'</h2>'+
+    '<button class="link" autofocus>Закрыть ×</button></div>'+
+    '<figure data-art="'+esc(button.dataset.art)+'"><a href="'+esc(img.src)+'" target="_blank" rel="noopener" title="Открыть в полном размере">'+
+    '<img src="'+esc(img.src)+'" alt="'+esc(img.alt)+'"></a><figcaption>'+
+    (poster?esc(poster.text)+' <a target="_blank" rel="noopener noreferrer" href="'+poster.link+'">Источник</a>':
+      'Иллюстрация к игре · создана с помощью ИИ')+'</figcaption></figure>';
+  viewer.querySelector('button').onclick=()=>viewer.close();
+  viewer.onclick=e=>{if(e.target===viewer)viewer.close();};
+  viewer.onclose=()=>{
+    viewer.remove();
+    if(running && live && !paused && !S.scene) timer=setTimeout(tick,1600/speeds[speed]);
+  };
+  document.body.append(viewer);
+  viewer.showModal();
+}
+app.addEventListener('click',e=>{
+  const button=e.target.closest('button.plate');
+  if(button)viewPlate(button);
+});
+app.addEventListener('error',e=>{
+  if(e.target.matches?.('button.plate img'))e.target.closest('button').remove();
+},true);
+function feedItem(x,lazy=false){
+  const cls={news:'fn',death:'fd',power:'fp'}[x.kind]||'fm';
+  return '<li class="'+cls+'">'+illustration(reportArt(x),lazy)+'<span class="when">'+fmtDate(x.t)+(x.src?' · '+esc(x.src):'')+'</span>'+esc(x.text)+'</li>';
+}
+function outcome(x,history=false){
   if(!x) return '';
   const c=x.options.find(o=>o.id===x.chosen);
   const object=keepsakes(S).find(o=>S.trail[o.i]===x);
-  return '<div class="result"><div class="when">'+fmtDate(x.t)+' · '+esc(x.title)+'</div><div class="chosen">'+esc(c.text)+'</div>'+
+  return '<div class="result">'+(history?illustration(sceneArt(x,S.trail),true):'')+
+    '<div class="when">'+fmtDate(x.t)+' · '+esc(x.title)+'</div><div class="chosen">'+esc(c.text)+'</div>'+
+    illustration(resultArt(x),history)+
     (x.result?paras(x.result):'')+(object?'<div class="found">✧ В шкатулке · '+esc(object.label)+'</div>':'')+'</div>';
 }
 function archiveImages() {
@@ -176,7 +220,7 @@ function diary(){
   const wasRunning=live&&!paused&&!S.scene;
   stop();
   dialog.innerHTML='<div class="dialogbar"><h2>Дневник</h2><button class="link" id="close">Закрыть ×</button></div><ol class="feed">'+
-    entries.map(x=>x.chosen?'<li>'+outcome(x)+'</li>':feedItem(x)).join('')+'</ol>'+archiveImages();
+    entries.map(x=>x.chosen?'<li>'+outcome(x,true)+'</li>':feedItem(x,true)).join('')+'</ol>'+archiveImages();
   $('#close').onclick=()=>dialog.close();
   dialog.onclose=()=>{if(wasRunning)tick();};
   markNames(dialog,S);
@@ -191,10 +235,11 @@ function yearFeed(last) {
 function updateFeed() {
   const items=yearFeed(S.trail.at(-1));
   const feed=$('#feed');
-  feed.innerHTML=items.map(feedItem).join('');
+  feed.innerHTML=items.map(x=>feedItem(x)).join('');
   markNames(feed,S);
   const expand=$('#more-news');
   expand.hidden=feed.scrollHeight<=feed.clientHeight+1;
+  const label='Показать все записи · '+items.length+(items.some(reportArt)?' · с иллюстрациями':'');
   // Fit whole entries at the bottom, not the last half of the previous line.
   if(!expand.hidden){
     const bounds=feed.lastElementChild.getBoundingClientRect();
@@ -209,11 +254,11 @@ function updateFeed() {
   feed.scrollTop=feed.scrollHeight;
   expand.onclick=()=>{
     const full=feed.classList.toggle('full');
-    expand.textContent=full?'Свернуть записи':'Показать все записи · '+items.length;
+    expand.textContent=full?'Свернуть записи':label;
     expand.setAttribute('aria-expanded',String(full));
     feed.scrollTop=full?0:feed.scrollHeight;
   };
-  expand.textContent='Показать все записи · '+items.length;
+  expand.textContent=label;
 }
 function lifeScreen(){
   stop();paused=false;
@@ -223,7 +268,7 @@ function lifeScreen(){
     '<div class="layout"><section class="story"><div class="flowbar"><span id="clock"></span><span class="ctl">'+
     '<button id="pause" class="mini">Ⅱ Пауза</button><button id="speed" class="mini" aria-label="Скорость">×'+speeds[speed]+'</button>'+
     '<button id="skip" class="mini">До выбора ›</button></span><button class="link" id="journal">Дневник</button></div>'+
-    '<div class="ruler"><i></i></div>'+outcome(last)+'<ol class="feed" id="feed">'+previous.map(feedItem).join('')+'</ol>'+
+    '<div class="ruler"><i></i></div>'+outcome(last)+'<ol class="feed" id="feed">'+previous.map(x=>feedItem(x)).join('')+'</ol>'+
     '<button id="more-news" class="link" aria-expanded="false" hidden></button><div id="scene" aria-live="polite"></div></section><aside class="panel"><div id="status"></div><div id="things"></div><div id="panel"></div></aside></div><dialog></dialog>';
   nav();
   markNames($('.story'),S);
@@ -235,7 +280,7 @@ function lifeScreen(){
   $('#speed').onclick=()=>{speed=(speed+1)%speeds.length;$('#speed').textContent='×'+speeds[speed];};
   $('#skip').onclick=()=>{stop();paused=false;step(true);};
   refresh();
-  if(last&&!S.scene) timer=setTimeout(tick,1800/speeds[speed]); else tick();
+  if(last&&!S.scene) timer=setTimeout(tick,(resultArt(last)?4600:1800)/speeds[speed]); else tick();
 }
 function refresh(){
   $('#clock').textContent=fmtDate(S.t);
@@ -258,19 +303,21 @@ function step(skip=false){
   S.journal.push(...items);
   save();
   const feed=$('#feed');
-  if(items.length){feed.insertAdjacentHTML('beforeend',items.map(feedItem).join(''));markNames(feed,S);}
+  if(items.length){feed.insertAdjacentHTML('beforeend',items.map(x=>feedItem(x)).join(''));markNames(feed,S);}
   refresh();
   if(r.end){endScreen(true);return;}
   if(r.scene){showScene(r.scene);return;}
   if(items.length) feed.lastElementChild.scrollIntoView({block:'nearest'});
-  timer=setTimeout(tick,(items.length?Math.min(6000,items.length*2100):240)/speeds[speed]);
+  const delay=items.some(reportArt)?5200:items.length?Math.min(6000,items.length*2100):240;
+  timer=setTimeout(tick,delay/speeds[speed]);
 }
 function tick(){stop();if(!paused)step();}
 function showScene(sc){
   stop();
   $('.ctl').hidden=true;
   const el=$('#scene');
-  el.innerHTML='<article class="scene"><div class="eyebrow">'+esc(sc.place)+' · '+years(sc.age)+'</div><h2>'+esc(sc.title)+'</h2>'+
+  const art=sceneArt({ev:sc.id,t:S.t,place:S.place,options:sc.choices},S.trail);
+  el.innerHTML='<article class="scene">'+illustration(art)+'<div class="eyebrow">'+esc(sc.place)+' · '+years(sc.age)+'</div><h2>'+esc(sc.title)+'</h2>'+
     paras(sc.text)+'<div class="choices">'+sc.choices.map((c,i)=>'<button data-c="'+esc(c.id)+'" '+(c.enabled?'':'disabled')+'><span class="index">'+
       (c.enabled?String(i+1).padStart(2,'0'):'—')+'</span><span>'+esc(c.text)+(c.detail?'<small>'+esc(c.detail)+'</small>':'')+(c.reason?'<small>'+esc(c.reason)+'</small>':'')+'</span></button>').join('')+'</div>'+
     (DEBUG?'<small class="dbg">'+esc(sc.id)+'</small>':'')+'</article>';

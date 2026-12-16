@@ -20,3 +20,27 @@ These are contextual documents in the sidebar, diary and completed life. Match t
 | [Viktor Ivanov, 1943](https://omsklib.ru/Vyistavki/gd33gnjus8/gd39vcn4fp) · [reproduction](https://plakaty.arthive.com/works/507320~P%27em_vodu_iz_rodnogo_Dnepra_budem_pit%27_iz_Pruta_Nemana_i_Buga_Ochistim_sovetskuju_zemlju_ot_fashistskoj_nechisti) | From December 1943 for people who stayed near Fastov or Poltava, or served on a hospital train or at the front | Leaving the area in 1941 without later service |
 
 Use the four original JPEGs. Match their SHA-256 digests in tests. Apply the review's brightness, contrast and saturation settings only in CSS. The full-size link opens the original. Exclude AI studies because lettering and faces drifted. The catalogue links document provenance. Reproduction rights for publication have not been independently verified.
+
+## Art in the narrative
+
+Illustrate a particular scene, dated report or consequence. A year alone never selects a picture. The diary repeats the illustration at the entry that earned it, using that entry's address and only decisions made by then. Never consult a later address, the final literacy level or choices in another branch. Keep the two archival photographs separate.
+
+| Study | Narrative anchor | Exclusions and timing |
+| --- | --- | --- |
+| 01 | Ryazan school, 1906 | Only the village school setting. The child at the door does not imply enrolment |
+| 02 | Evacuation of Riga factories, 1915 | The other evacuation routes have different stories |
+| 03 | The sewing machine at the Volga market | Attach to the actual local report, never a generic hunger episode |
+| 04 | Leaving besieged Leningrad over the ice | The street is outside the home, before the decision |
+| 05 | The telescope after the 1961 broadcast | Only after building it in a Soviet city. Never after telling stories |
+| 06 | The last evening of 1991 | Domestic interior in a former Soviet town, no skyline or claim of residence in Kyiv |
+| 07 | Evening literacy class | Adults learning to read in a Soviet town. No classroom in the theatre version |
+| 08 | Factory classes announced in 1931 | Soviet shift workers only. Link to the Pimenov poster, never put it in the 1930 decision |
+| 09 | Poltava haymaking, July 1938 | Local report from the collective fields only |
+| 10 | Moscow evacuation, 1941 | Show in the decision before the family moves |
+| 10B | A parcel for the front | Only the Siberian workshop outcome, never the hospital |
+| 11 | The winter of 1944 | Prior Dnieper or service route, no occupation or siege scene |
+| 12 | Sharing quarters in the Siberian rear | Evacuees or their hosts before choosing a job |
+
+Nine fictional studies from the two ImageGen reviews use the original 1536 × 1024 compositions, encoded as WebP. Preserve the PNGs and prompts in their review sets. The four documentary posters keep their original scans and credits. Load only relevant artwork, reserve its aspect ratio, allow expansion without spending a choice and resume the same clock state on close.
+
+Acceptance covers positive and negative routes, original and branched lives, unchanged random draws, keyboard and touch, in-context diary entries, intact poster lettering, and narrow and wide layouts. An unavailable file must leave the narrative and choices usable.
