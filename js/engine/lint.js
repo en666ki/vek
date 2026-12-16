@@ -18,7 +18,7 @@ const src = f => (typeof f === 'function' ? f.toString() : '');
 function fnSources(ev) {
   const parts = [src(ev.who), src(ev.text), src(ev.title), src(ev.fx), src(ev.weight)];
   for (const c of ev.choices || []) {
-    parts.push(src(c.text), src(c.when), src(c.req), src(c.fx), src(c.result), src(c.log));
+    parts.push(src(c.text), src(c.detail), src(c.when), src(c.req), src(c.fx), src(c.result), src(c.log));
     if (c.roll) for (const b of [c.roll.good, c.roll.bad]) if (b) parts.push(src(b.fx), src(b.text));
     if (c.roll) parts.push(src(c.roll.p));
   }

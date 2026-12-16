@@ -52,3 +52,20 @@ test('a relative\'s death far away reaches the hero later, nearby at once', () =
   flushInbox(S);
   assert.ok(S.knownDeaths[mother.id]);
 });
+
+test('postwar reports follow the current address and the kind of source',()=>{
+  const S=createLife(19,{place:'warsaw.city'});
+  S.edu='primary';
+  queueNews(S,1946,1956);
+  assert.deepEqual(S.inbox.filter(x=>x.id.startsWith('warsaw.')).map(x=>x.id),['warsaw.wz','warsaw.market']);
+  assert.ok(S.inbox.every(x=>x.src==='Местная газета'));
+  assert.ok(!S.inbox.some(x=>x.id==='cards.end'));
+  S.inbox=[]; S.place='riga.city'; S.edu='none';
+  queueNews(S,1946,1961);
+  assert.ok(S.inbox.some(x=>x.id==='cards.end'));
+  assert.ok(S.inbox.some(x=>x.id==='riga.tv'&&x.src==='От соседей'));
+  assert.ok(!S.inbox.some(x=>x.id.startsWith('warsaw.') || x.id.endsWith('.metro')));
+  S.inbox=[]; S.place='abroad.europe'; S.edu='primary';
+  queueNews(S,1946,1955);
+  assert.ok(!S.inbox.some(x=>x.id==='cards.end'));
+});

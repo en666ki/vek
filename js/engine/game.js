@@ -53,7 +53,8 @@ function choiceView(S, ev, B) {
     .map(c => {
       const r = c.req ? c.req(S, B) : true;
       const text = typeof c.text === 'function' ? c.text(S, B) : c.text;
-      return { id: c.id, text, enabled: r === true, reason: r === true ? null : (r || 'недоступно') };
+      const detail = typeof c.detail === 'function' ? c.detail(S, B) : c.detail;
+      return { id: c.id, text, ...(detail && {detail}), enabled: r === true, reason: r === true ? null : (r || 'недоступно') };
     });
 }
 
@@ -71,7 +72,7 @@ export function render(S) {
     power: POWERS[controlAt(region(S), S.t)]?.name,
     text: typeof ev.text === 'function' ? ev.text(S, B) : ev.text, choices,
   };
-  checkVoice(S, [sc.title, sc.text, ...choices.map(c => `${c.text} ${c.reason || ''}`)].join('\n'), id, B);
+  checkVoice(S, [sc.title, sc.text, ...choices.map(c => `${c.text} ${c.detail || ''} ${c.reason || ''}`)].join('\n'), id, B);
   return sc;
 }
 

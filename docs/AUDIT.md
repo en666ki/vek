@@ -92,3 +92,7 @@
 При повторном сравнении 1 000 стартов среднее число решений выросло с 26,22 до 27,18. До 1946 года дошли 454 героя. У них 24,76 сюжетного решения после 1922 года без свадеб и кризисов. Медиана максимального ожидания решения за этот период 3,84 года, 90-й процентиль 4,1 года. Единственных доступных вариантов, свадеб на фронте, третьих предложений брака и слишком раннего материнства в стартовой семье в выборке нет. Проверки шире этой выборки см. в tests/paths.test.js.
 
 В браузере пройдены обе служебные истории из README.md. Проверены наведение на имя, клавиатура и касание, повторная остановка в том же году, две архивные фотографии, возобновление после перезагрузки, отказ от архива, сохранение, воспроизведение и другой исход. Монте-Карло не даёт гарантии по всем сочетаниям. Именно парный ручной тест нашёл ошибку в повторном поступлении в ведомство после работы в райкоме.
+
+## Postwar pass
+
+The same 1,000-life rotating cohort produced 27.079 decisions on average. 454 lives reached 1946. Those reaching 1968 averaged 41.69 decisions over their whole life. The 90th percentile of the longest gap from 1923 onwards was 4.1 years in the 1946 cohort. The audit found zero single-option scenes, excess proposals, front marriages or underage parents. The revision adds alternatives at existing dates, so the count of event registrations is unchanged. The [postwar notes](AFTERWAR.md) list the full-route checks and local reports.

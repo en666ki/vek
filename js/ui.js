@@ -12,6 +12,7 @@ import { panelHTML, years } from './panel.js';
 import { introText } from './intro.js';
 import { contactCards,markNames } from './contacts.js';
 import { luggage,purposes } from './events/war.js';
+import { threads } from './threads.js';
 import { initialParams, fromInitialParams, branchAt, distinctLives, branchOutcomes, keepsakes, roles } from './branches.js';
 
 voiceConfig.strict = false;
@@ -55,7 +56,7 @@ function stop(){clearTimeout(timer);timer=null;}
 function top(){window.scrollTo({top:0,behavior:'instant'});}
 function chapter(t) {
   return t<1914.55?'Детство':t<1918?'Большая война':t<1923?'Новые границы':t<1930?'Своя жизнь':
-    t<1939.67?'Тридцатые':t<1945.36?'Война':t<1956?'После войны':t<1970?'Шестидесятые':t<1991?'Память':'Конец века';
+    t<1939.67?'Тридцатые':t<1945.36?'Война':t<1960?'После войны':t<1970?'Шестидесятые':t<1991?'Память':'Конец века';
 }
 function masthead(sub='Книга судеб',home=true){
   return '<header class="mast"><span class="brand">Век</span><span class="rubric">'+sub+'</span>'+
@@ -141,12 +142,19 @@ function archiveImages() {
 function summary(){
   const items=keepsakes(S);
   const bag=S.flags.bag||[];
+  const packedAt=S.trail.find(x=>x.ev==='bag.first')?.t;
+  const unpacked=S.t>=1945.38 && packedAt;
+  const bagTitle=unpacked?'Что взяли с собой · '+year(packedAt):'Чемодан · '+bag.length+' из 2';
   const contents=bag.map(id=>{
+    if(unpacked) {
+      const entry=S.trail.find(x=>x.ev.startsWith('bag.') && x.chosen===id);
+      return '<li>'+esc(luggage[id])+'<small>'+esc(entry?.result||'')+'</small></li>';
+    }
     const spent=id==='food' && (S.flags.sentFood || S.flags.fledPoland || S.flags.evacuated || S.flags.exile || S.flags.blockade);
     const note=spent?(S.flags.sentFood?'Передано родным на перроне':'Запас израсходован'):purposes[id];
     return '<li>'+esc(luggage[id])+'<small>'+esc(note)+'</small></li>';
   }).join('');
-  return archiveImages()+(bag.length?'<details class="keepsakes bag" '+(S.t<1942?'open':'')+'><summary>Чемодан · '+bag.length+' из 2</summary><ul>'+contents+'</ul></details>':'')+
+  return archiveImages()+(bag.length?'<details class="keepsakes bag" '+(S.t<1942?'open':'')+'><summary>'+bagTitle+'</summary><ul>'+contents+'</ul></details>':'')+
     (items.length?'<details class="keepsakes"><summary>Шкатулка · '+items.length+'</summary>'+items.map(x=>'<details><summary>'+year(x.t)+' · '+esc(x.label)+'</summary>'+esc(x.story)+'</details>').join('')+'</details>':'');
 }
 function diary(){
@@ -251,7 +259,7 @@ function showScene(sc){
   const el=$('#scene');
   el.innerHTML='<article class="scene"><div class="eyebrow">'+esc(sc.place)+' · '+years(sc.age)+'</div><h2>'+esc(sc.title)+'</h2>'+
     paras(sc.text)+'<div class="choices">'+sc.choices.map((c,i)=>'<button data-c="'+esc(c.id)+'" '+(c.enabled?'':'disabled')+'><span class="index">'+
-      (c.enabled?String(i+1).padStart(2,'0'):'—')+'</span><span>'+esc(c.text)+(c.reason?'<small>'+esc(c.reason)+'</small>':'')+'</span></button>').join('')+'</div>'+
+      (c.enabled?String(i+1).padStart(2,'0'):'—')+'</span><span>'+esc(c.text)+(c.detail?'<small>'+esc(c.detail)+'</small>':'')+(c.reason?'<small>'+esc(c.reason)+'</small>':'')+'</span></button>').join('')+'</div>'+
     (DEBUG?'<small class="dbg">'+esc(sc.id)+'</small>':'')+'</article>';
   markNames(el,S);
   $('.story').classList.add('stopped');
@@ -326,6 +334,25 @@ function treeRow(x,i,lives){
     '<div class="taken">'+esc(chosen.text)+'</div>'+ (x.result?paras(x.result):'')+(role?'<span class="role">'+role+'</span>':'')+
     '<details '+(i===0||x.options.some(o=>o!==chosen && branchOutcomes(S,lives,i,o.id).length)?'open':'')+'><summary>Другие пути · '+x.options.filter(o=>o!==chosen&&o.enabled).length+'</summary><ul>'+alternatives+'</ul></details></li>';
 }
+// The first row shows a complete consequence. Other stories unfold on demand.
+function consequences(){
+  const rows=threads(S);
+  if(!rows.length)return '';
+  const row=({label,indices},i)=>{
+    const from=year(S.trail[indices[0]].t), to=year(S.trail[indices.at(-1)].t);
+    const buttons=indices.map(index=>{
+      const x=S.trail[index];
+      const option=x.options.find(o=>o.id===x.chosen);
+      return '<li><button data-jump="'+index+'"><time>'+year(x.t)+'</time><span>'+esc(option.text)+'</span></button></li>';
+    }).join('');
+    return '<details '+(i===0?'open':'')+'><summary>'+esc(label)+'<small>'+from+' — '+to+
+      '</small></summary><ol>'+buttons+'</ol></details>';
+  };
+  return '<section class="threads"><h2>Что изменили ваши решения</h2>'+
+    '<p class="hint">Нажмите на поступок, чтобы открыть его в дереве и выбрать другой путь.</p>'+
+    rows.map(row).join('')+'</section>';
+}
+
 function askSave(){
   const box=$('#save-life');
   box.innerHTML='<h3>Хотите ли сохранить прожитую жизнь?</h3><div class="row"><button class="primary" id="keep">Да, сохранить</button><button id="decline">Нет, не сохранять</button></div>'+
@@ -354,7 +381,7 @@ function endScreen(fresh){
     (finalChoice?'<div class="chosen">'+esc(finalChoice)+'</div>':'')+
     (ending?paras(ending):'')+(d.text&&d.text!==ending?paras(d.text):'')+'<div class="sub">'+esc(placeTitle(d.place,d.t))+' · '+esc(cause)+'</div></section>'+
     (fresh?'<section id="save-life"></section>':'')+
-    atlas(lives)+'<div class="layout"><section><h2>Дерево решений</h2><p class="hint">Выберите другую ветвь, чтобы прожить жизнь с этой развилки. Пройденные варианты покажут, как сложилась судьба.</p>'+
+    atlas(lives)+'<div class="layout"><section>'+consequences()+'<h2>Дерево решений</h2><p class="hint">Выберите другую ветвь, чтобы прожить жизнь с этой развилки. Пройденные варианты покажут, как сложилась судьба.</p>'+
     '<div class="row"><button id="expand" class="link">Показать все ветви</button><button id="journal" class="link">Дневник</button></div>'+
     '<p id="replay-error" role="status"></p><ol class="tree">'+S.trail.map((x,i)=>treeRow(x,i,lives)).join('')+'</ol></section>'+
     '<aside class="panel"><button class="primary" id="again">Прожить другую жизнь</button>'+
@@ -378,6 +405,8 @@ function endScreen(fresh){
     node.querySelector('details').open=true;
     app.querySelectorAll('.node.current').forEach(n=>n.classList.remove('current'));
     node.classList.add('current');
+    node.tabIndex=-1;
+    node.focus({preventScroll:true});
     node.scrollIntoView({block:'center'});
   });
   $('#expand').onclick=()=>{

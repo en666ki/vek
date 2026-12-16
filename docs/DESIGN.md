@@ -148,3 +148,7 @@
 Над выбором остаются результат предыдущего решения и записи дневника с него либо с начала текущего года, если это раньше. Большую ленту можно развернуть здесь же. Карточка имени содержит родство или знакомство, место и время встречи при наличии, известную часть биографии. Статус смерти открывается с получением вести. Ранние сохранения без записи о знакомстве не дополняются выдуманными подробностями.
 
 В дневнике и на боковой панели доступны отдельные документальные снимки по пройденным сюжетам, см. ART.md. Ссылка в финале кодирует только исходный жребий и происхождение. Она не включает историю решений, анкеты или содержимое архива. Версия событий влияет на повторяемость жребия. Изменения календаря могут сделать повтор старой развилки невозможным.
+
+## Postwar continuity
+
+The [1952–1976 decision matrix](AFTERWAR.md) extends existing dates. Each apprenticeship records one skill and one NPC. A surviving collaborator and their prior disagreement constrain which use of the camera is possible. The 1961 neighbour has a separate identity and key. The 1984 recording uses the holder's current address. The end screen derives its links from the recorded prefix of a single life. It does not roll outcomes or read hidden deaths.

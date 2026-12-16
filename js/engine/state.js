@@ -23,6 +23,12 @@ export function fullName(p) {
   return `${p.first} ${p.last}`;
 }
 
+// When the first name alone would point to two people, use the surname too.
+export function familiarName(S,p) {
+  const others=[S.hero,...Object.values(S.people)];
+  return others.some(q=>q!==p && q.first===p.first) ? fullName(p) : p.first;
+}
+
 // Members of one family do not share a first name. (A dead child's name was sometimes given
 // again, but on screen two identical names read as a bug, so the engine avoids it.)
 function uniqueName(S, eth, sex, surname) {

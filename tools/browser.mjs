@@ -141,5 +141,58 @@ try {
     console.log('Verified starting link and role '+role);
     await p.close();
   }
+  for(const seed of [6,2]){
+    const p=await browser.newPage({viewport:{width:375,height:815},hasTouch:true});
+    p.setDefaultTimeout(5000);
+    p.on('pageerror',err=>errors.push(err.message));
+    p.on('console',m=>{if(['warning','error'].includes(m.type()))errors.push(m.text());});
+    await p.goto(url+'?start='+seed+'&place=spb.city&sex=f');
+    await p.click('#start');
+    const visited=new Set();
+    let snapshot;
+    for(let n=0;n<100;n++){
+      if(await p.isVisible('#skip'))await p.locator('#skip').evaluate(b=>b.click());
+      if(await p.isVisible('#again'))break;
+      const life=await p.evaluate(()=>JSON.parse(localStorage['vek.save.v2']));
+      const ev=life.scene.ev;
+      visited.add(ev);
+      const opts=p.locator('[data-c]:enabled');
+      if(ev==='keys.1959' && seed===6) {
+        const name=p.locator('#scene [data-person]').first();
+        assert.equal(await name.innerText(),'Мария Лапина');
+        await name.tap();
+        assert.match(await p.innerText('.bio'),/Ваша ученица/);
+        await p.keyboard.press('Escape');
+        await p.click('[data-c=free]');
+        continue;
+      }
+      if(ev==='parcel.1963' && seed===6)assert.equal(await opts.first().getAttribute('data-c'),'reconcile');
+      if(ev==='copy.1984' && seed===2){
+        snapshot=life;
+        assert.equal(await opts.last().getAttribute('data-c'),'listen');
+      }
+      await (seed===6?opts.first():opts.last()).evaluate(b=>b.click());
+    }
+    assert.ok(visited.has(seed===2?'copy.1984':'museum.1976'));
+    const row=p.locator('.threads details').filter({hasText:seed===6?'По четвергам':'Подзорная труба'});
+    if(!await row.evaluate(el=>el.open))await row.locator('summary').click();
+    assert.ok(await row.locator('button').count()>=3);
+    const last=row.locator('button').last();
+    const jump=await last.getAttribute('data-jump');
+    await last.tap();
+    assert.ok(await p.isVisible('#node-'+jump+'.current details[open]'));
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(snapshot){
+      // A test-only copy of the exact 1984 bookmark. The neighbour has moved.
+      snapshot.people[snapshot.flags.keyHolder].place='moscow.city';
+      await p.evaluate(s=>localStorage.setItem('vek.save.v2',JSON.stringify(s)),snapshot);
+      await p.reload();
+      await p.click('#cont');
+      assert.equal(await p.locator('[data-c=listen]').count(),0);
+      assert.doesNotMatch(await p.locator('#scene').innerText(),/отпер своим ключом/);
+    }
+    console.log('Verified '+(seed===6?'namesakes and reconciliation':'the telescope and an absent key holder'));
+    await p.close();
+  }
   assert.deepEqual(errors,[]);
 }finally{await browser.close();}

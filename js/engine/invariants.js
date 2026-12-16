@@ -54,9 +54,14 @@ export function prevOf(S) {
   return out;
 }
 
-// Pairs of flags that must never be set together.
+// Groups of flags that must never be set together.
 export const MUTEX = [
   ['emigrated', 'kolkhoz'],
+  ['extraEvenings','mentor'],
+  ['spareKey','signal'],
+  ['named','original','secondVoice'],
+  ['jointPhoto','doublePrint','photoWalk','groupPhoto'],
+  ['returnedPrint','publicCopy','anonymous'],
 ];
 
 export function checkState(S, prev) {
@@ -110,7 +115,24 @@ export function checkState(S, prev) {
   }
   for (const l of S.anketa.lies) if (!S.anketa[l.field]) err(`анкета: ложь в незаполненном поле ${l.field}`);
 
-  for (const [a, b] of MUTEX) if (S.flags[a] && S.flags[b]) err(`несовместимые флаги ${a} и ${b}`);
+  for (const group of MUTEX) {
+    const active=group.filter(f=>S.flags[f]);
+    if (active.length>1) err('несовместимые флаги '+active.join(' и '));
+  }
+  const holder=S.people[S.flags.keyHolder];
+  if (S.flags.keyHolder && (!holder || !S.flags.spareKey)) err('неизвестный владелец второго ключа');
+  if (S.flags.secondVoice && !(holder?.flags.sky && holder.flags.onTape)) err('второй голос без записи');
+  const {lesson,jointPhoto,doublePrint,returnedPrint}=S.flags;
+  if (lesson) {
+    const p=S.people[lesson.person];
+    if (!p?.flags.apprentice || p.met?.ev!=='apprentice.1952' || p.flags.lessonSide!==lesson.side)
+      err('неверная связь с учеником');
+    if (lesson.side && !['together','apart'].includes(lesson.side)) err('исход разговора с учеником');
+    if ((jointPhoto && !p.flags.madePicture) || (doublePrint && !p.flags.reconciled)) err('снимок без участника');
+  }
+  if ((jointPhoto && lesson?.side!=='together') || (doublePrint && lesson?.side!=='apart'))
+    err('снимок не соответствует выбору 1959 года');
+  if (returnedPrint && !jointPhoto && !doublePrint) err('возврат несуществующего снимка');
 
   if (prev) {
     for (const k of FROZEN) {

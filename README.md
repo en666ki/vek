@@ -57,3 +57,13 @@ With the local server running, open a birth preview. The links supply the seed a
 - [Fyodor, Ryazan](http://127.0.0.1:8932/?start=15&place=ryazan.village&sex=m) applies to the party in 1925, becomes a member in 1927 and moves to salaried district committee work in 1929.
 
 The end screen includes a link for replaying a birth without publishing any decisions. The local archive stays in the original browser. An earlier build may draw a different route from the same seed. For constraints, test cases and credits see [the second review](docs/PATHS.md) and [documentary material](docs/ART.md).
+
+### Postwar playthroughs
+
+Open a starting draw and press «Жить» to replace the current bookmark. These choices reproduce the checked examples on the current version.
+
+- [Evdokia in Leningrad](http://127.0.0.1:8932/?start=6&place=spb.city&sex=f) takes the first available option except in January 1959. Choose the second option then. In 1963 she can make peace with her former student.
+- [Olga in Leningrad](http://127.0.0.1:8932/?start=2&place=spb.city&sex=f) follows the last available option. Listen for the neighbour from 1961 in the 1984 recording.
+- [Maria in the Ryazan countryside](http://127.0.0.1:8932/?start=10207&place=ryazan.village&sex=f) follows the first available option. The committee job leads to the Thursday story. This route also reaches the centenary.
+
+See [the postwar design, evidence and acceptance runs](docs/AFTERWAR.md). In the conclusion, the dated entries under «Что изменили ваши решения» jump to the corresponding choices in the tree. Jumping only inspects the decision. Choosing an alternative starts another branch.

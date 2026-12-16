@@ -225,3 +225,7 @@
 - [Справочник по истории ведомств](https://nurembergtrial.histrf.ru/books/pdf/docs/lubyanka1917-1960_idf.pdf#page=125) даёт хронологию преобразований. ВЧК действует до февраля 1922 года, ГПУ при НКВД РСФСР сменяется ОГПУ в ноябре 1923 года. С июля 1934-го в игре показан переход в НКВД СССР. Работа в губернской ЧК не означает назначения в центральный аппарат.
 - [Устав ВКП(б) и решения XIV съезда](https://opentextnn.ru/old/history/rushist/sovigu/libraries/ustavkpss/index.html%40id%3D6876) и [устав 1934 года](https://opentextnn.ru/old/history/rushist/sovigu/libraries/ustavkpss/index.html%40id%3D7026) разграничивают кандидатство и членство. Один знакомый в сюжете представляет круг рекомендующих. Срок ожидания и отбор упрощены. Наёмная работа в аппарате требует отдельного решения.
 - [Кодекс РСФСР 1918 года, раздел о заключении брака](https://www.economics.kiev.ua/download/ZakonySSSR/data04/tex17320.htm) регулирует гражданскую регистрацию. Отсутствие общей сцены свадьбы у героя на службе — ограничение сюжета. Игра учитывает возможность лично встретиться и дойти до места регистрации. Правила одной армии не переносятся на все страны и периоды.
+
+## Postwar cities and local reports
+
+The [postwar source register](AFTERWAR.md#local-report-sources) covers the dated reports from 1947 to 1980. The [opening review](AFTERWAR.md#verification-plan) also documents the Warsaw and evening school settings. In-game conversations are fictional.

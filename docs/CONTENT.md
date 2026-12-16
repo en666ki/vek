@@ -588,3 +588,7 @@ m.russify, m.interwar.pl, m.parent.old (дальний вариант), draft.19
 - Т20. Особый случай хронологии — столетие, уже наступившее к последнему шагу старости. Сначала даётся выбор юбилейной записи, затем разрешается ожидающая сцена старости на той же дате.
 
 При испытании коротких путей проверять вывод на ширине 375 пикселей и мышью на большой ширине. Жребий и шаги для длинных проверок есть в README.md. Внешняя ссылка не содержит заданных ответов.
+
+## After the war
+
+See [the paper review](AFTERWAR.md), including the eight occupations or neighbourhood activities, alternative film outcomes and second key. A choice can carry a short detail line. Read that line in the same voice and context as the button. Preserve the person, the reason for the visit and the fate of the physical object across branches. Test the absence of the expected person as well as a reunion.
